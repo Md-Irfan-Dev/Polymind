@@ -1,10 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
 import "./globals.css";
 
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "PolyMind — Multi-AI Comparison Workspace",
-  description: "Query the world's top LLMs side by side with grounded RAG citations",
+  description: "Benchmark frontier AI models side-by-side in real-time with grounded RAG citations",
   icons: {
     icon: "/logo-icon.png",
     shortcut: "/logo-icon.png",
@@ -16,13 +23,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#090b10",
+  themeColor: "#0A0A0A",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-surface-950 antialiased">
+    <html lang="en" className={`dark ${inter.variable}`}>
+      <body className="min-h-screen bg-canvas text-[#F4F4F5] font-sans antialiased selection:bg-indigo-500/25 selection:text-white">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

@@ -122,34 +122,33 @@ export function PromptComposer({
 
   if (!isSignedIn) {
     return (
-      <div className="shrink-0 z-20 border-t border-slate-800/80 bg-surface-900/95 px-3 py-3 sm:px-4 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
-        <div className="mx-auto max-w-5xl rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-surface-950 via-surface-900 to-[#070b16] p-3 sm:p-4 shadow-xl shadow-indigo-950/20">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
+      <div className="shrink-0 z-20 border-t border-white/[0.08] bg-[#0A0A0A] px-3 py-3 sm:px-6 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto max-w-4xl rounded-xl border border-white/[0.08] bg-[#181818] p-3 sm:p-4 shadow-lg">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-500/40 bg-indigo-600/20 text-indigo-400 shadow-sm shadow-indigo-500/20">
-                <Lock className="h-5 w-5 animate-pulse" />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#A1A1AA]">
+                <Lock className="h-4 w-4" />
               </div>
               <div className="text-center sm:text-left">
                 <div className="flex items-center justify-center sm:justify-start gap-2">
-                  <span className="text-xs font-semibold text-slate-100">Guest Preview Mode</span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
-                    Sign-in Required
+                  <span className="text-xs font-medium text-[#F4F4F5]">Guest Preview Mode</span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] text-[#A1A1AA]">
+                    Sample prompts active
                   </span>
                 </div>
-                <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
-                  Sign in or register to broadcast prompts simultaneously across Google Gemini, Groq &amp; OpenRouter.
+                <p className="text-[11px] text-[#71717A] mt-0.5">
+                  Sign in to broadcast custom prompts simultaneously across Gemini, Groq, and OpenRouter.
                 </p>
               </div>
             </div>
 
             <Link
               href="/sign-in"
-              className="group flex items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-600/30 transition-all hover:scale-[1.02] hover:shadow-indigo-600/40"
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0A] transition duration-150 hover:bg-[#E4E4E7]"
             >
-              <LogIn className="h-4 w-4" />
-              <span>Sign In to Access Models</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Sign In</span>
+              <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
         </div>
@@ -158,26 +157,26 @@ export function PromptComposer({
   }
 
   return (
-    <div className="shrink-0 z-20 border-t border-slate-800/80 bg-surface-900/90 px-3 py-2.5 sm:px-4 sm:py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-      <div className="mx-auto max-w-5xl rounded-2xl border border-slate-700/80 bg-surface-950 p-2 sm:p-2.5 shadow-lg focus-within:border-indigo-500/70">
+    <div className="shrink-0 z-20 border-t border-white/[0.08] bg-[#0A0A0A] px-3 py-3 sm:px-6 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto max-w-4xl rounded-2xl border border-white/[0.08] bg-[#181818] p-3 shadow-lg transition-colors duration-150 focus-within:border-white/[0.18]">
         <textarea
           rows={2}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={`Ask ${selectedModelCount} AI model${selectedModelCount === 1 ? "" : "s"} simultaneously...`}
-          className="w-full resize-none bg-transparent px-2 py-1 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none"
+          className="w-full resize-none bg-transparent px-2 py-1 text-xs sm:text-sm text-[#F4F4F5] placeholder-[#71717A] focus:outline-none"
         />
-        <div className="mt-1.5 flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
+        <div className="mt-2 flex items-center justify-between border-t border-white/[0.04] pt-2 px-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onBoost}
               disabled={isBoosting || isStreaming || !value.trim()}
-              className="flex items-center gap-1.5 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1.5 text-xs font-medium text-violet-200 transition hover:bg-violet-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-[#A1A1AA] transition duration-150 hover:border-white/[0.16] hover:text-[#F4F4F5] disabled:cursor-not-allowed disabled:opacity-40"
               title="Expand & refine your prompt before broadcasting"
             >
-              <Wand2 className={`h-3.5 w-3.5 ${isBoosting ? "animate-pulse" : ""}`} />
+              <Wand2 className={`h-3 w-3 ${isBoosting ? "animate-spin text-indigo-400" : "text-[#71717A]"}`} />
               <span>{isBoosting ? "Boosting..." : "Prompt Boost"}</span>
             </button>
 
@@ -185,42 +184,44 @@ export function PromptComposer({
               type="button"
               onClick={toggleVoiceInput}
               disabled={isStreaming}
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+              className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition duration-150 ${
                 isListening
-                  ? "border-red-500 bg-red-500/20 text-red-300 animate-pulse"
-                  : "border-slate-700 bg-surface-800 text-slate-300 hover:text-white"
+                  ? "border-red-500/40 bg-red-500/10 text-red-300"
+                  : "border-white/[0.08] bg-white/[0.04] text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#F4F4F5]"
               } disabled:cursor-not-allowed disabled:opacity-40`}
               title={isListening ? "Listening... Click to stop" : "Speak prompt (Speech-to-Text)"}
             >
               {isListening ? (
-                <MicOff className="h-3.5 w-3.5 text-red-400" />
+                <MicOff className="h-3 w-3 text-red-400" />
               ) : (
-                <Mic className="h-3.5 w-3.5" />
+                <Mic className="h-3 w-3 text-[#71717A]" />
               )}
               <span>{isListening ? "Listening..." : "Voice"}</span>
             </button>
           </div>
 
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={onStop}
-              className="flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-500"
-            >
-              <Square className="h-3.5 w-3.5 fill-current" />
-              <span>Stop</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onSend}
-              disabled={!value.trim() || selectedModelCount === 0}
-              className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Send className="h-3.5 w-3.5" />
-              <span>Broadcast</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={onStop}
+                className="flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/20 px-3 py-1.5 text-xs font-medium text-red-200 transition duration-150 hover:bg-red-500/30"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                <span>Stop</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onSend}
+                disabled={!value.trim() || selectedModelCount === 0}
+                className="flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0A] transition duration-150 hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-white shadow-sm"
+              >
+                <span>Send</span>
+                <Send className="h-3 w-3" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -116,6 +116,13 @@ class SelectWinnerRequest(BaseModel):
     message_id: str
 
 
+class RetryMessageRequest(BaseModel):
+    message_id: str
+    model_id: str | None = None
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, ge=1, le=32768)
+
+
 class PromptBoostRequest(BaseModel):
     prompt: str = Field(min_length=1)
     model_id: str | None = None

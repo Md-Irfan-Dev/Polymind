@@ -13,10 +13,11 @@ from app.schemas.chat import (
     ConversationDetail,
     ConversationSummary,
     ConversationUpdate,
+    RetryMessageRequest,
     SelectWinnerRequest,
     TurnOut,
 )
-from app.services.orchestrator import stream_multi_model_turn
+from app.services.orchestrator import stream_multi_model_turn, stream_retry_turn_message
 
 router = APIRouter(prefix="/chats", tags=["chats"])
 
@@ -151,6 +152,33 @@ async def stream_chat(
         max_tokens=payload.max_tokens,
         system_prompt=payload.system_prompt,
         knowledge_base_ids=payload.knowledge_base_ids,
+    )
+    return StreamingResponse(
+        generator,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.post("/{conversation_id}/turns/{turn_id}/retry")
+async def retry_turn_message(
+    conversation_id: str,
+    turn_id: str,
+    payload: RetryMessageRequest,
+    db: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    generator = stream_retry_turn_message(
+        db=db,
+        conversation_id=conversation_id,
+        turn_id=turn_id,
+        message_id=payload.message_id,
+        model_id=payload.model_id,
+        temperature=payload.temperature,
+        max_tokens=payload.max_tokens,
     )
     return StreamingResponse(
         generator,

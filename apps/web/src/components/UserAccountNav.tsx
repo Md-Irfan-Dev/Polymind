@@ -17,16 +17,16 @@ export function UserAccountNav() {
 
 function GuestAccountNav() {
   return (
-    <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-surface-800 px-3 py-2 text-xs text-slate-400">
+    <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#181818] px-3 py-2 text-xs text-[#A1A1AA]">
       <span className="flex items-center gap-2">
-        <User className="h-3.5 w-3.5 text-slate-400" />
-        <span>Guest Mode (Local)</span>
+        <User className="h-3.5 w-3.5 text-[#71717A]" />
+        <span>Guest Mode</span>
       </span>
       <Link
         href="/sign-in"
-        className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+        className="text-[11px] font-medium text-[#F4F4F5] hover:underline"
       >
-        Sign In / Register
+        Sign In
       </Link>
     </div>
   );
@@ -38,26 +38,26 @@ function ClerkAccountNav() {
 
   if (!isLoaded) {
     return (
-      <div className="flex h-10 w-full animate-pulse items-center rounded-lg border border-slate-800 bg-surface-800/60 px-3 py-2" />
+      <div className="flex h-10 w-full animate-pulse items-center rounded-lg border border-white/[0.08] bg-[#181818] px-3 py-2" />
     );
   }
 
   if (isSignedIn) {
     return (
-      <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-surface-800/90 px-3 py-2 shadow-sm">
+      <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#181818] px-3 py-2">
         <div className="flex items-center gap-2.5 overflow-hidden">
           <UserButton
             appearance={{
               elements: {
-                avatarBox: "h-7 w-7 ring-1 ring-slate-700",
+                avatarBox: "h-6 w-6 ring-1 ring-white/10",
               },
             }}
           />
           <div className="flex flex-col truncate max-w-[110px]">
-            <span className="truncate text-xs font-medium text-slate-200">
-              {user?.fullName || user?.firstName || "My Account"}
+            <span className="truncate text-xs font-medium text-[#F4F4F5]">
+              {user?.fullName || user?.firstName || "Account"}
             </span>
-            <span className="truncate text-[10px] text-slate-400">
+            <span className="truncate text-[10px] text-[#71717A]">
               {user?.primaryEmailAddress?.emailAddress || "Online"}
             </span>
           </div>
@@ -66,25 +66,25 @@ function ClerkAccountNav() {
         <button
           onClick={() => signOut({ redirectUrl: "/" })}
           title="Log out of PolyMind"
-          className="flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-rose-500/15 hover:text-rose-400"
+          className="flex items-center gap-1 rounded px-1.5 py-1 text-[#71717A] transition duration-150 hover:bg-white/[0.06] hover:text-[#F4F4F5]"
         >
           <LogOut className="h-3.5 w-3.5" />
-          <span className="text-[11px] font-medium">Log out</span>
+          <span className="text-[11px]">Log out</span>
         </button>
       </div>
     );
   }
 
   return (
-    <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-surface-800 px-3 py-2">
+    <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#181818] px-3 py-2">
       <div className="flex w-full items-center justify-between">
-        <span className="text-xs text-slate-400">Not signed in</span>
+        <span className="text-xs text-[#71717A]">Not signed in</span>
         <Link
           href="/sign-in"
-          className="flex items-center gap-1.5 rounded-md bg-indigo-600/20 px-2.5 py-1 text-xs font-medium text-indigo-300 transition hover:bg-indigo-600/30"
+          className="flex items-center gap-1 rounded-md bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-[#F4F4F5] transition duration-150 hover:bg-white/[0.14]"
         >
           <LogIn className="h-3.5 w-3.5" />
-          Sign In / Register
+          <span>Sign In</span>
         </Link>
       </div>
     </div>

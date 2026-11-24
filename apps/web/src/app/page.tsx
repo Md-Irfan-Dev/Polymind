@@ -10,7 +10,8 @@ import { ModelPickerBar } from "@/components/ModelPickerBar";
 import { PromptComposer } from "@/components/PromptComposer";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Sidebar } from "@/components/Sidebar";
-import { api, streamChatTurn } from "@/lib/api";
+import { api, streamChatTurn, streamRetryTurnMessage } from "@/lib/api";
+import { FALLBACK_MODELS } from "@/lib/models";
 import type {
   Citation,
   ConversationDetail,
@@ -24,12 +25,6 @@ import type {
   Turn,
 } from "@/lib/types";
 
-const FALLBACK_MODELS = [
-  "gemini/gemini-flash-lite-latest",
-  "groq/qwen/qwen3.8-27b",
-  "openrouter/nvidia/nemotron-3.5-lightning:free",
-];
-
 export default function HomePage() {
   const router = useRouter();
   const { isSignedIn } = useAppAuth();
@@ -39,7 +34,7 @@ export default function HomePage() {
   const [activeChat, setActiveChat] = useState<ConversationDetail | null>(null);
   const [selectedModels, setSelectedModels] = useState<string[]>(FALLBACK_MODELS);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("columns");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [promptInput, setPromptInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
@@ -55,26 +50,31 @@ export default function HomePage() {
 
   const loadBootstrap = useCallback(async () => {
     try {
-      const [modelList, providerList, chatList, kbList] = await Promise.all([
+      const [modelList, providerList] = await Promise.all([
         api.listModels(),
         api.listProviders(),
-        api.listChats(),
-        api.listKnowledgeBases(),
       ]);
       setModels(modelList);
       setProviders(providerList);
-      setChats(chatList);
-      setKnowledgeBases(kbList);
-      if (chatList.length > 0 && !activeChat) {
-        const detail = await api.getChat(chatList[0].id);
-        setActiveChat(detail);
-        if (detail.active_models.length > 0) setSelectedModels(detail.active_models);
-        setSystemPrompt(detail.system_prompt);
+
+      if (isSignedIn) {
+        const [chatList, kbList] = await Promise.all([
+          api.listChats(),
+          api.listKnowledgeBases(),
+        ]);
+        setChats(chatList);
+        setKnowledgeBases(kbList);
+        if (chatList.length > 0 && !activeChat) {
+          const detail = await api.getChat(chatList[0].id);
+          setActiveChat(detail);
+          if (detail.active_models.length > 0) setSelectedModels(detail.active_models);
+          setSystemPrompt(detail.system_prompt);
+        }
       }
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Failed to connect to backend API");
     }
-  }, [activeChat]);
+  }, [activeChat, isSignedIn]);
 
   useEffect(() => {
     void loadBootstrap();
@@ -87,12 +87,14 @@ export default function HomePage() {
       const savedSidebar = localStorage.getItem("polymind_sidebar_open");
       if (savedSidebar !== null) {
         setSidebarOpen(savedSidebar === "true");
-      } else if (window.innerWidth < 768) {
+      } else if (isSignedIn && window.innerWidth >= 768) {
+        setSidebarOpen(true);
+      } else {
         setSidebarOpen(false);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isSignedIn]);
 
   const handleToggleSidebar = () => {
     setSidebarOpen((prev) => {
@@ -112,10 +114,12 @@ export default function HomePage() {
   };
 
   const refreshChats = async () => {
+    if (!isSignedIn) return;
     setChats(await api.listChats());
   };
 
   const refreshKbs = async () => {
+    if (!isSignedIn) return;
     setKnowledgeBases(await api.listKnowledgeBases());
   };
 
@@ -129,6 +133,10 @@ export default function HomePage() {
   };
 
   const handleNewChat = async () => {
+    if (!isSignedIn) {
+      router.push("/sign-in");
+      return;
+    }
     const created = await api.createChat({ active_models: selectedModels, system_prompt: systemPrompt });
     setActiveChat(created);
     await refreshChats();
@@ -372,7 +380,11 @@ export default function HomePage() {
               : {
                   ...t,
                   messages: t.messages.map((m) =>
-                    m.status === "streaming" ? { ...m, status: "completed" } : m
+                    m.status === "streaming"
+                      ? m.content
+                        ? { ...m, status: "completed" }
+                        : { ...m, status: "error", error_message: "Stream completed without response from provider." }
+                      : m
                   ),
                 },
           ),
@@ -428,6 +440,132 @@ export default function HomePage() {
     } finally {
       setIsStreaming(false);
       abortRef.current = null;
+    }
+  };
+
+  const handleRetryModel = async (turnId: string, messageId: string, modelId: string) => {
+    if (!isSignedIn) {
+      router.push("/sign-in");
+      return;
+    }
+    if (!activeChat) return;
+
+    // Set target card to streaming state immediately
+    setActiveChat((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        turns: prev.turns.map((t) =>
+          t.id !== turnId
+            ? t
+            : {
+                ...t,
+                messages: t.messages.map((m) =>
+                  m.id === messageId
+                    ? { ...m, status: "streaming", content: "", error_message: null }
+                    : m
+                ),
+              }
+        ),
+      };
+    });
+
+    try {
+      await streamRetryTurnMessage(
+        activeChat.id,
+        turnId,
+        { message_id: messageId, model_id: modelId },
+        (frame) => {
+          if (frame.event === "chunk") {
+            setActiveChat((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                turns: prev.turns.map((t) =>
+                  t.id !== frame.data.turn_id
+                    ? t
+                    : {
+                        ...t,
+                        messages: t.messages.map((m) =>
+                          m.id === frame.data.message_id
+                            ? { ...m, content: m.content + frame.data.delta }
+                            : m
+                        ),
+                      }
+                ),
+              };
+            });
+          } else if (frame.event === "model_done") {
+            setActiveChat((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                turns: prev.turns.map((t) =>
+                  t.id !== frame.data.turn_id
+                    ? t
+                    : {
+                        ...t,
+                        messages: t.messages.map((m) =>
+                          m.id === frame.data.message_id
+                            ? {
+                                ...m,
+                                status: "completed",
+                                input_tokens: frame.data.input_tokens,
+                                output_tokens: frame.data.output_tokens,
+                                cost_usd: frame.data.cost_usd,
+                                ttft_ms: frame.data.ttft_ms,
+                                total_ms: frame.data.total_ms,
+                              }
+                            : m
+                        ),
+                      }
+                ),
+              };
+            });
+          } else if (frame.event === "model_error") {
+            setActiveChat((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                turns: prev.turns.map((t) =>
+                  t.id !== frame.data.turn_id
+                    ? t
+                    : {
+                        ...t,
+                        messages: t.messages.map((m) =>
+                          m.id === frame.data.message_id
+                            ? { ...m, status: "error", error_message: frame.data.error }
+                            : m
+                        ),
+                      }
+                ),
+              };
+            });
+          }
+        }
+      );
+
+      const freshChat = await api.getChat(activeChat.id);
+      setActiveChat(freshChat);
+    } catch (err) {
+      setActiveChat((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          turns: prev.turns.map((t) =>
+            t.id !== turnId
+              ? t
+              : {
+                  ...t,
+                  messages: t.messages.map((m) =>
+                    m.id === messageId
+                      ? { ...m, status: "error", error_message: err instanceof Error ? err.message : "Retry failed" }
+                      : m
+                  ),
+                }
+          ),
+        };
+      });
     }
   };
 
@@ -491,7 +629,7 @@ export default function HomePage() {
   const configuredCount = providers.filter((p) => p.is_configured).length;
 
   return (
-    <div className="flex h-screen h-[100dvh] overflow-hidden bg-surface-950">
+    <div className="flex h-screen h-[100dvh] overflow-hidden bg-canvas text-[#F4F4F5]">
       <Sidebar
         chats={chats}
         activeChatId={activeChat?.id ?? null}
@@ -504,7 +642,7 @@ export default function HomePage() {
         onClose={() => setSidebarOpen(false)}
       />
 
-      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
         <ModelPickerBar
           models={models}
           selectedModels={selectedModels}
@@ -523,9 +661,9 @@ export default function HomePage() {
         />
 
         {errorBanner && (
-          <div className="flex items-center justify-between border-b border-red-500/30 bg-red-500/10 px-4 py-2 text-xs text-red-200">
+          <div className="flex items-center justify-between border-b border-red-500/20 bg-red-950/20 px-4 py-2 text-xs text-red-300">
             <span>{errorBanner}</span>
-            <button onClick={() => setErrorBanner(null)} className="underline">
+            <button onClick={() => setErrorBanner(null)} className="text-red-400 hover:text-red-200 transition">
               Dismiss
             </button>
           </div>
@@ -537,6 +675,7 @@ export default function HomePage() {
           layoutMode={layoutMode}
           onSelectWinner={handleSelectWinner}
           onOpenCitations={(citations) => handleOpenCitations(citations)}
+          onRetry={handleRetryModel}
         />
 
         <PromptComposer

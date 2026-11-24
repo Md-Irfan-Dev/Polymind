@@ -18,14 +18,9 @@ export function setAuthTokenGetter(fn: () => Promise<string | null>) {
   tokenGetter = fn;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const isFormData = init?.body instanceof FormData;
-  const headers: Record<string, string> = {
-    ...(isFormData ? {} : { "Content-Type": "application/json" }),
-    ...((init?.headers as Record<string, string>) ?? {}),
-  };
-
-  if (tokenGetter && !headers["Authorization"]) {
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  if (tokenGetter) {
     try {
       const token = await tokenGetter();
       if (token) {
@@ -35,6 +30,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       // ignore
     }
   }
+  return headers;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const isFormData = init?.body instanceof FormData;
+  const authHeaders = await getAuthHeaders();
+  const headers: Record<string, string> = {
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
+    ...authHeaders,
+    ...((init?.headers as Record<string, string>) ?? {}),
+  };
 
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -101,31 +107,7 @@ export const api = {
   deleteDocument: (id: string) => request<void>(`/documents/${id}`, { method: "DELETE" }),
 };
 
-export async function streamChatTurn(
-  chatId: string,
-  payload: { prompt: string; models: string[]; system_prompt?: string; knowledge_base_ids?: string[] },
-  onFrame: (frame: StreamFrame) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (tokenGetter) {
-    try {
-      const token = await tokenGetter();
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  const res = await fetch(`${API_BASE}/chats/${chatId}/stream`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(payload),
-    signal,
-  });
-
+async function processSseResponse(res: Response, onFrame: (frame: StreamFrame) => void): Promise<void> {
   if (!res.ok || !res.body) {
     throw new Error((await res.text()) || `Stream failed (${res.status})`);
   }
@@ -186,4 +168,45 @@ export async function streamChatTurn(
       }
     }
   }
+}
+
+export async function streamChatTurn(
+  chatId: string,
+  payload: { prompt: string; models: string[]; system_prompt?: string; knowledge_base_ids?: string[] },
+  onFrame: (frame: StreamFrame) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const authHeaders = await getAuthHeaders();
+  const res = await fetch(`${API_BASE}/chats/${chatId}/stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders,
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  return processSseResponse(res, onFrame);
+}
+
+export async function streamRetryTurnMessage(
+  chatId: string,
+  turnId: string,
+  payload: { message_id: string; model_id?: string; temperature?: number },
+  onFrame: (frame: StreamFrame) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const authHeaders = await getAuthHeaders();
+  const res = await fetch(`${API_BASE}/chats/${chatId}/turns/${turnId}/retry`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders,
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  return processSseResponse(res, onFrame);
 }

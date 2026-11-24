@@ -199,64 +199,77 @@ async def stream_multi_model_turn(
     final_events: dict[str, StreamEvent] = {}
 
     async def _run_single_model(model_id: str) -> None:
-        current_model = model_id
-        tried_models = {model_id}
+        try:
+            current_model = model_id
+            tried_models = {model_id}
 
-        while True:
-            has_emitted_delta = False
-            last_error: StreamEvent | None = None
+            while True:
+                has_emitted_delta = False
+                last_error: StreamEvent | None = None
 
-            async for ev in stream_model_completion(
-                model_id=current_model,
-                messages=history_messages,
-                credentials=credentials,
-                temperature=temperature,
-                max_tokens=max_tokens,
-            ):
-                if ev.type == "delta":
-                    has_emitted_delta = True
-                    await queue.put((model_id, ev))
-                elif ev.type == "done":
-                    await queue.put((model_id, ev))
-                    await queue.put((model_id, None))
-                    return
-                elif ev.type == "error":
-                    last_error = ev
-                    break
+                async for ev in stream_model_completion(
+                    model_id=current_model,
+                    messages=history_messages,
+                    credentials=credentials,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                ):
+                    if ev.type == "delta":
+                        has_emitted_delta = True
+                        await queue.put((model_id, ev))
+                    elif ev.type == "done":
+                        await queue.put((model_id, ev))
+                        return
+                    elif ev.type == "error":
+                        last_error = ev
+                        break
 
-            if last_error:
-                # If no chunks were emitted yet and error is a failover candidate, try fallback model
-                if not has_emitted_delta and is_failover_candidate(last_error.error):
-                    candidates = MODEL_FAILOVER_CHAIN.get(current_model, [])
-                    fallback = next(
-                        (
-                            m for m in candidates
-                            if m not in target_models and m not in tried_models
-                        ),
-                        None,
-                    )
-                    if fallback:
-                        tried_models.add(fallback)
-                        failover_ev = StreamEvent(
-                            type="failover",
-                            model_id=model_id,
-                            extra={
-                                "original_model_id": current_model,
-                                "fallback_model_id": fallback,
-                                "reason": last_error.error or "Rate limit / quota exceeded",
-                            },
+                if last_error:
+                    # If no chunks were emitted yet and error is a failover candidate, try fallback model
+                    if not has_emitted_delta and is_failover_candidate(last_error.error):
+                        candidates = MODEL_FAILOVER_CHAIN.get(current_model, [])
+                        fallback = next(
+                            (
+                                m for m in candidates
+                                if m not in target_models and m not in tried_models
+                            ),
+                            None,
                         )
-                        await queue.put((model_id, failover_ev))
-                        current_model = fallback
-                        continue
+                        if fallback:
+                            tried_models.add(fallback)
+                            failover_ev = StreamEvent(
+                                type="failover",
+                                model_id=model_id,
+                                extra={
+                                    "original_model_id": current_model,
+                                    "fallback_model_id": fallback,
+                                    "reason": last_error.error or "Rate limit / quota exceeded",
+                                },
+                            )
+                            await queue.put((model_id, failover_ev))
+                            current_model = fallback
+                            continue
 
-                # No fallback possible, forward the error
-                await queue.put((model_id, last_error))
-                await queue.put((model_id, None))
+                    # No fallback possible, forward the error
+                    await queue.put((model_id, last_error))
+                    return
+
                 return
-
+        except Exception as exc:
+            # Catch ANY unhandled exception so one provider never stalls or crashes other workers
+            await queue.put(
+                (
+                    model_id,
+                    StreamEvent(
+                        type="error",
+                        model_id=model_id,
+                        error=f"{type(exc).__name__}: {str(exc)}",
+                    ),
+                )
+            )
+        finally:
+            # Guarantee queue completion token is always emitted for this worker
             await queue.put((model_id, None))
-            return
 
     tasks = [asyncio.create_task(_run_single_model(mid)) for mid in target_models]
     finished_count = 0
@@ -348,3 +361,147 @@ async def stream_multi_model_turn(
             await save_db.commit()
 
     yield format_sse("stream_complete", {"turn_id": turn.id})
+
+
+async def stream_retry_turn_message(
+    db: AsyncSession,
+    conversation_id: str,
+    turn_id: str,
+    message_id: str,
+    model_id: str | None = None,
+    temperature: float = 0.7,
+    max_tokens: int | None = None,
+) -> AsyncIterator[str]:
+    """Re-stream a single assistant message in an existing turn without affecting other model responses."""
+    stmt = (
+        select(Conversation)
+        .where(Conversation.id == conversation_id)
+        .options(selectinload(Conversation.turns).selectinload(Turn.messages))
+    )
+    conversation = (await db.execute(stmt)).scalar_one_or_none()
+    if not conversation:
+        yield format_sse("error", {"message": "Conversation not found"})
+        return
+
+    turn = next((t for t in conversation.turns if t.id == turn_id), None)
+    if not turn:
+        yield format_sse("error", {"message": "Turn not found"})
+        return
+
+    target_msg = next((m for m in turn.messages if m.id == message_id and m.role == "assistant"), None)
+    if not target_msg:
+        yield format_sse("error", {"message": "Message not found in turn"})
+        return
+
+    user_msg = next((m for m in turn.messages if m.role == "user"), None)
+    user_prompt = user_msg.content if user_msg else ""
+
+    effective_model = model_id or target_msg.model_id
+    if not effective_model:
+        yield format_sse("error", {"message": "No model specified for retry"})
+        return
+
+    credentials = await resolve_provider_credentials(db, user_id=conversation.user_id)
+
+    # Reconstruct history up to this turn
+    history: list[dict[str, str]] = []
+    effective_system = conversation.system_prompt.strip()
+    if effective_system:
+        history.append({"role": "system", "content": effective_system})
+
+    for t in sorted(conversation.turns, key=lambda x: x.turn_index):
+        if t.turn_index >= turn.turn_index:
+            break
+        u = next((m for m in t.messages if m.role == "user"), None)
+        if not u:
+            continue
+        assts = [m for m in t.messages if m.role == "assistant" and m.status == "completed"]
+        c = (
+            next((m for m in assts if m.id == t.selected_response_id), None)
+            if t.selected_response_id
+            else (assts[0] if assts else None)
+        )
+        history.append({"role": "user", "content": u.content})
+        if c:
+            history.append({"role": "assistant", "content": c.content})
+
+    history.append({"role": "user", "content": user_prompt})
+
+    buffer: list[str] = []
+    final_ev: StreamEvent | None = None
+
+    try:
+        async for ev in stream_model_completion(
+            model_id=effective_model,
+            messages=history,
+            credentials=credentials,
+            temperature=temperature,
+            max_tokens=max_tokens,
+        ):
+            if ev.type == "delta":
+                buffer.append(ev.delta)
+                yield format_sse(
+                    "chunk",
+                    {"turn_id": turn.id, "message_id": target_msg.id, "model_id": effective_model, "delta": ev.delta},
+                )
+            elif ev.type == "done":
+                final_ev = ev
+                yield format_sse(
+                    "model_done",
+                    {
+                        "turn_id": turn.id,
+                        "message_id": target_msg.id,
+                        "model_id": effective_model,
+                        "input_tokens": ev.input_tokens,
+                        "output_tokens": ev.output_tokens,
+                        "cost_usd": ev.cost_usd,
+                        "ttft_ms": ev.ttft_ms,
+                        "total_ms": ev.total_ms,
+                    },
+                )
+            elif ev.type == "error":
+                final_ev = ev
+                yield format_sse(
+                    "model_error",
+                    {
+                        "turn_id": turn.id,
+                        "message_id": target_msg.id,
+                        "model_id": effective_model,
+                        "error": ev.error,
+                    },
+                )
+    except Exception as exc:
+        final_ev = StreamEvent(type="error", model_id=effective_model, error=f"{type(exc).__name__}: {str(exc)}")
+        yield format_sse(
+            "model_error",
+            {
+                "turn_id": turn.id,
+                "message_id": target_msg.id,
+                "model_id": effective_model,
+                "error": final_ev.error,
+            },
+        )
+    finally:
+        async with AsyncSessionLocal() as save_db:
+            db_msg = await save_db.get(Message, target_msg.id)
+            if db_msg:
+                db_msg.model_id = effective_model
+                db_msg.content = "".join(buffer)
+                if final_ev and final_ev.type == "done":
+                    db_msg.status = "completed"
+                    db_msg.error_message = None
+                    db_msg.input_tokens = final_ev.input_tokens
+                    db_msg.output_tokens = final_ev.output_tokens
+                    db_msg.cost_usd = final_ev.cost_usd
+                    db_msg.ttft_ms = final_ev.ttft_ms
+                    db_msg.total_ms = final_ev.total_ms
+                elif final_ev and final_ev.type == "error":
+                    db_msg.status = "error"
+                    db_msg.error_message = final_ev.error
+                else:
+                    db_msg.status = "error"
+                    db_msg.error_message = "Retry interrupted"
+                await save_db.commit()
+
+    yield format_sse("stream_complete", {"turn_id": turn.id})
+

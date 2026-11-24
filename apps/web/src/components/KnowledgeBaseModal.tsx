@@ -79,27 +79,27 @@ export function KnowledgeBaseModal({
         className="hidden"
         onChange={handleFileChange}
       />
-      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl border border-slate-700 bg-surface-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Database className="h-5 w-5 text-indigo-400" />
+      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-xl border border-white/[0.08] bg-[#121212] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <Database className="h-4 w-4 text-[#A1A1AA]" />
             <div>
-              <h2 className="text-base font-semibold text-white">Knowledge Bases & Grounded RAG</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-sm font-semibold text-[#F4F4F5]">Knowledge Bases &amp; Grounded RAG</h2>
+              <p className="text-xs text-[#A1A1AA] mt-0.5">
                 Upload documents to retrieve citations automatically across all selected LLMs.
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-surface-800 hover:text-white">
+          <button onClick={onClose} className="rounded p-1 text-[#71717A] hover:bg-white/[0.06] hover:text-[#F4F4F5] transition duration-150">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {/* Create new KB form */}
-          <div className="rounded-xl border border-slate-800 bg-surface-950/70 p-4">
-            <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              <FolderPlus className="h-3.5 w-3.5 text-indigo-400" />
+          <div className="rounded-xl border border-white/[0.08] bg-[#181818] p-4">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+              <FolderPlus className="h-3.5 w-3.5" />
               Create Knowledge Base
             </h3>
             <div className="mt-2.5 flex flex-wrap gap-2">
@@ -107,18 +107,18 @@ export function KnowledgeBaseModal({
                 value={newKbName}
                 onChange={(e) => setNewKbName(e.target.value)}
                 placeholder="Collection name (e.g. Product Specs, HR Handbook)"
-                className="flex-1 rounded-lg border border-slate-700 bg-surface-900 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="flex-1 rounded-lg border border-white/[0.08] bg-[#101010] px-3 py-1.5 text-xs text-[#F4F4F5] placeholder-[#71717A] focus:border-white/[0.2] focus:outline-none"
               />
               <input
                 value={newKbDesc}
                 onChange={(e) => setNewKbDesc(e.target.value)}
                 placeholder="Optional description"
-                className="flex-1 rounded-lg border border-slate-700 bg-surface-900 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="flex-1 rounded-lg border border-white/[0.08] bg-[#101010] px-3 py-1.5 text-xs text-[#F4F4F5] placeholder-[#71717A] focus:border-white/[0.2] focus:outline-none"
               />
               <button
                 onClick={handleCreate}
                 disabled={isCreating || !newKbName.trim()}
-                className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
+                className="rounded-lg bg-white px-4 py-1.5 text-xs font-semibold text-[#0A0A0A] hover:bg-[#E4E4E7] transition duration-150 disabled:opacity-40"
               >
                 {isCreating ? "Creating..." : "Add Collection"}
               </button>
@@ -128,7 +128,7 @@ export function KnowledgeBaseModal({
           {/* List KBs */}
           <div className="space-y-3">
             {knowledgeBases.length === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-500">
+              <p className="py-8 text-center text-xs text-[#71717A]">
                 No Knowledge Bases created yet. Add one above to start uploading documents.
               </p>
             ) : (
@@ -139,26 +139,26 @@ export function KnowledgeBaseModal({
                 return (
                   <div
                     key={kb.id}
-                    className={`rounded-xl border p-4 transition ${
-                      isAttached ? "border-indigo-500/70 bg-indigo-500/5 ring-1 ring-indigo-500/20" : "border-slate-800 bg-surface-950/60"
+                    className={`rounded-xl border p-4 transition duration-150 ${
+                      isAttached ? "border-white/[0.24] bg-white/[0.04]" : "border-white/[0.08] bg-[#181818]"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-3">
                         <button
                           onClick={() => onToggleKb(kb.id)}
-                          className={`flex h-5 w-5 items-center justify-center rounded border transition ${
+                          className={`flex h-4 w-4 items-center justify-center rounded border transition duration-150 ${
                             isAttached
-                              ? "border-indigo-500 bg-indigo-500 text-white"
-                              : "border-slate-700 bg-surface-800 hover:border-slate-500"
+                              ? "border-white bg-white text-black"
+                              : "border-white/[0.16] bg-[#101010] hover:border-white/[0.3]"
                           }`}
                           title={isAttached ? "Attached to current chat" : "Attach to current chat"}
                         >
-                          {isAttached && <Check className="h-3.5 w-3.5" />}
+                          {isAttached && <Check className="h-3 w-3 stroke-[3]" />}
                         </button>
                         <div>
-                          <span className="text-sm font-semibold text-white">{kb.name}</span>
-                          {kb.description && <p className="text-xs text-slate-400">{kb.description}</p>}
+                          <span className="text-xs font-semibold text-[#F4F4F5]">{kb.name}</span>
+                          {kb.description && <p className="text-xs text-[#71717A]">{kb.description}</p>}
                         </div>
                       </div>
 
@@ -166,23 +166,23 @@ export function KnowledgeBaseModal({
                         <button
                           onClick={() => handleTriggerUpload(kb.id)}
                           disabled={isUploading}
-                          className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-surface-800 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-indigo-500 hover:text-white disabled:opacity-50"
+                          className="flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#F4F4F5] transition duration-150 disabled:opacity-50"
                         >
                           {isUploading ? (
                             <>
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <Loader2 className="h-3 w-3 animate-spin" />
                               Parsing...
                             </>
                           ) : (
                             <>
-                              <Upload className="h-3.5 w-3.5" />
+                              <Upload className="h-3 w-3" />
                               Upload File
                             </>
                           )}
                         </button>
                         <button
                           onClick={() => onDeleteKb(kb.id)}
-                          className="rounded p-1 text-slate-400 hover:bg-red-500/15 hover:text-red-400"
+                          className="rounded p-1 text-[#71717A] hover:bg-red-500/10 hover:text-red-400 transition duration-150"
                           title="Delete collection"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -192,21 +192,21 @@ export function KnowledgeBaseModal({
 
                     {/* Uploaded Documents List */}
                     {kb.documents.length > 0 && (
-                      <div className="mt-3 divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-surface-900/60">
+                      <div className="mt-3 divide-y divide-white/[0.06] rounded-lg border border-white/[0.06] bg-[#101010]">
                         {kb.documents.map((doc) => (
                           <div key={doc.id} className="flex items-center justify-between px-3 py-2 text-xs">
                             <div className="flex items-center gap-2">
-                              <span className="font-medium text-slate-200">{doc.filename}</span>
-                              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                              <span className="font-medium text-[#F4F4F5]">{doc.filename}</span>
+                              <span className="rounded border border-white/[0.06] bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#71717A] font-mono">
                                 {doc.total_chunks} chunks
                               </span>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-[11px] text-[#71717A] font-mono">
                                 {(doc.file_size_bytes / 1024).toFixed(1)} KB
                               </span>
                             </div>
                             <button
                               onClick={() => onDeleteDoc(doc.id)}
-                              className="text-slate-400 hover:text-red-400"
+                              className="text-[#71717A] hover:text-red-400 transition duration-150"
                               title="Delete file"
                             >
                               <Trash2 className="h-3 w-3" />

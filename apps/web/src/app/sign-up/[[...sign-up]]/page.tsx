@@ -2,144 +2,102 @@ import React, { Suspense } from "react";
 import { SignUp } from "@clerk/nextjs";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Cpu, Sparkles, ShieldCheck, Zap, Layers } from "lucide-react";
+import { ArrowLeft, Cpu, ShieldCheck, Zap, Layers } from "lucide-react";
+import { ModelIcon } from "@/components/ModelIcon";
+import { SHOWCASE_MODELS } from "@/lib/models";
 
 export default function SignUpPage() {
   return (
-    <div className="min-h-screen w-full bg-surface-950 text-slate-100 flex flex-col lg:grid lg:grid-cols-12 overflow-x-hidden">
-      {/* LEFT COLUMN: Premium Illustrative Branding & Live Model Preview */}
-      <div className="relative hidden lg:flex lg:col-span-7 flex-col justify-between p-12 xl:p-16 border-r border-slate-800/80 bg-gradient-to-br from-surface-950 via-surface-900 to-[#070b16] overflow-hidden">
-        {/* Ambient radial glows */}
-        <div className="pointer-events-none absolute -left-20 -top-20 h-[500px] w-[500px] rounded-full bg-indigo-500/10 blur-[130px]" />
-        <div className="pointer-events-none absolute -bottom-24 -right-20 h-[450px] w-[450px] rounded-full bg-cyan-500/10 blur-[140px]" />
-
-        {/* Subtle grid texture overlay */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.03]"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 1px 1px, #ffffff 1px, transparent 0)",
-            backgroundSize: "28px 28px",
-          }}
-        />
-
+    <div className="min-h-screen w-full bg-[#0A0A0A] text-[#F4F4F5] flex flex-col lg:grid lg:grid-cols-12 overflow-x-hidden">
+      {/* LEFT COLUMN: Clean Branding & Model Summary */}
+      <div className="relative hidden lg:flex lg:col-span-7 flex-col justify-between p-12 xl:p-16 border-r border-white/[0.08] bg-[#121212] overflow-hidden">
         {/* Top brand header */}
         <div className="relative z-10 flex items-center gap-3">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-600/20 shadow-md shadow-indigo-500/10 transition group-hover:scale-105">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#181818] p-1.5 transition duration-150 group-hover:border-white/[0.16]">
               <Image
                 src="/logo-icon.png"
                 alt="PolyMind Logo"
-                width={28}
-                height={28}
+                width={24}
+                height={24}
                 priority
               />
             </div>
-            <span className="text-xl font-bold tracking-tight text-white">PolyMind</span>
+            <span className="text-lg font-semibold tracking-tight text-[#F4F4F5]">PolyMind</span>
           </Link>
-          <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-300">
+          <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#A1A1AA]">
             Multi-LLM Intelligence
           </span>
         </div>
 
-        {/* Middle Illustrative Showcase */}
+        {/* Middle Showcase */}
         <div className="relative z-10 my-auto py-8 max-w-xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-300 mb-6">
-            <Sparkles className="h-3.5 w-3.5" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-xs font-medium text-[#A1A1AA] mb-6">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             Create Your PolyMind Workspace
           </div>
 
-          <h1 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white leading-tight mb-4">
-            Unleash multi-model AI <br />
-            <span className="bg-gradient-to-r from-indigo-400 via-cyan-300 to-indigo-300 bg-clip-text text-transparent">
-              without vendor lock-in.
-            </span>
+          <h1 className="text-3xl xl:text-4xl font-semibold tracking-tight text-[#F4F4F5] leading-tight mb-4">
+            Unleash multi-model AI without vendor lock-in.
           </h1>
 
-          <p className="text-sm xl:text-base text-slate-400 mb-8 leading-relaxed">
+          <p className="text-sm xl:text-base text-[#A1A1AA] mb-8 leading-relaxed">
             Connect your own API keys or use built-in free tier models. Compare answers, 
             upload knowledge base documents, and export high-fidelity research reports.
           </p>
 
-          {/* Illustrative Multi-Model Cards Visual */}
-          <div className="rounded-2xl border border-slate-800 bg-surface-950/60 p-4 backdrop-blur-xl shadow-2xl space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+          {/* Minimal Model Cards Visual */}
+          <div className="rounded-xl border border-white/[0.08] bg-[#181818] p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
               <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-xs font-semibold text-slate-200">Simultaneous Orchestration</span>
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="text-xs font-medium text-[#F4F4F5]">Simultaneous Orchestration</span>
               </div>
-              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                Active Cluster (3 LLMs)
+              <span className="text-[10px] font-mono text-[#71717A] bg-white/[0.04] px-2 py-0.5 rounded border border-white/[0.06]">
+                Active Cluster ({SHOWCASE_MODELS.length} LLMs)
               </span>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 pt-1">
-              {/* Model 1: Gemini */}
-              <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/20 p-2.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-300 mb-1">
-                    <span>Gemini Flash</span>
-                    <span className="text-[9px] text-indigo-400 bg-indigo-500/10 px-1 rounded">2.4s</span>
+              {SHOWCASE_MODELS.map((model) => (
+                <div
+                  key={model.id}
+                  className="rounded-lg border border-white/[0.08] bg-[#121212] p-2.5 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[#F4F4F5] mb-1">
+                      <div className="flex items-center gap-1.5 min-w-0 pr-1">
+                        <ModelIcon modelId={model.id} className="h-3 w-3 shrink-0 rounded-sm" />
+                        <span className="truncate">{model.shortName}</span>
+                      </div>
+                      <span className="text-[9px] text-[#71717A] bg-white/[0.04] px-1 rounded font-mono shrink-0">
+                        {model.metricLabel}
+                      </span>
+                    </div>
+                    <div className="space-y-1 py-1">
+                      <div className="h-1.5 w-full rounded-full bg-white/[0.08]" />
+                      <div className="h-1.5 w-4/5 rounded-full bg-white/[0.06]" />
+                      <div className="h-1.5 w-3/4 rounded-full bg-white/[0.04]" />
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <div className="h-1.5 w-full bg-indigo-400/40 rounded-full" />
-                    <div className="h-1.5 w-4/5 bg-indigo-400/30 rounded-full" />
-                    <div className="h-1.5 w-3/4 bg-indigo-400/20 rounded-full" />
-                  </div>
+                  <span className="text-[9px] text-[#71717A] mt-2 font-mono flex items-center gap-1 truncate">
+                    <span className="truncate">{model.featureNote}</span>
+                  </span>
                 </div>
-                <span className="text-[9px] text-slate-400 mt-2 font-mono flex items-center gap-1">
-                  <Zap className="h-2.5 w-2.5 text-indigo-400" /> Fast Response
-                </span>
-              </div>
-
-              {/* Model 2: Groq */}
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-2.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-300 mb-1">
-                    <span>Qwen 3.8</span>
-                    <span className="text-[9px] text-emerald-400 bg-emerald-500/10 px-1 rounded">480 tps</span>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="h-1.5 w-full bg-emerald-400/40 rounded-full" />
-                    <div className="h-1.5 w-5/6 bg-emerald-400/30 rounded-full" />
-                    <div className="h-1.5 w-2/3 bg-emerald-400/20 rounded-full" />
-                  </div>
-                </div>
-                <span className="text-[9px] text-slate-400 mt-2 font-mono flex items-center gap-1">
-                  <Cpu className="h-2.5 w-2.5 text-emerald-400" /> Groq LPU
-                </span>
-              </div>
-
-              {/* Model 3: OpenRouter */}
-              <div className="rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-2.5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-cyan-300 mb-1">
-                    <span>Nemotron 3.5</span>
-                    <span className="text-[9px] text-cyan-400 bg-cyan-500/10 px-1 rounded">Deep</span>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="h-1.5 w-full bg-cyan-400/40 rounded-full" />
-                    <div className="h-1.5 w-3/4 bg-cyan-400/30 rounded-full" />
-                    <div className="h-1.5 w-1/2 bg-cyan-400/20 rounded-full" />
-                  </div>
-                </div>
-                <span className="text-[9px] text-slate-400 mt-2 font-mono flex items-center gap-1">
-                  <Layers className="h-2.5 w-2.5 text-cyan-400" /> Reasoning
-                </span>
-              </div>
+              ))}
             </div>
           </div>
 
           {/* Value Props Row */}
           <div className="grid grid-cols-2 gap-4 mt-6 pt-2">
-            <div className="flex items-center gap-2.5 text-xs text-slate-300">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400">
+            <div className="flex items-center gap-2.5 text-xs text-[#A1A1AA]">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#A1A1AA]">
                 <ShieldCheck className="h-4 w-4" />
               </div>
               <span>Private multi-tenant database isolation</span>
             </div>
-            <div className="flex items-center gap-2.5 text-xs text-slate-300">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/10 text-cyan-400">
+            <div className="flex items-center gap-2.5 text-xs text-[#A1A1AA]">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#A1A1AA]">
                 <Zap className="h-4 w-4" />
               </div>
               <span>Intelligent auto-failover fallback</span>
@@ -148,47 +106,51 @@ export default function SignUpPage() {
         </div>
 
         {/* Bottom footer notice */}
-        <div className="relative z-10 flex items-center justify-between text-xs text-slate-500 pt-6 border-t border-slate-800/60">
-          <span>&copy; {new Date().getFullYear()} PolyMind Engine</span>
-          <span>
-            Developed &amp; Maintained by{" "}
-            <strong className="text-slate-300 font-semibold">Mohammed Irfan</strong>
-          </span>
+        <div className="relative z-10 flex items-center justify-between text-xs text-[#71717A] pt-6 border-t border-white/[0.06]">
+          <span>&copy; PolyMind Workspace</span>
+          <span>Encrypted Session</span>
         </div>
       </div>
 
       {/* RIGHT COLUMN: Ultra-Clean Authentication Form */}
-      <div className="flex-1 lg:col-span-5 flex flex-col justify-between p-6 sm:p-12 relative">
+      <div className="flex-1 lg:col-span-5 flex flex-col justify-between p-6 sm:p-12 relative bg-[#0A0A0A]">
         {/* Top navigation link */}
         <div className="flex items-center justify-between w-full">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-white transition group"
+            className="inline-flex items-center gap-2 text-xs font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition duration-150 group"
           >
-            <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-0.5" />
+            <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-150 group-hover:-translate-x-0.5" />
             Back to PolyMind
           </Link>
 
           {/* Mobile only logo */}
           <div className="flex items-center gap-2 lg:hidden">
-            <Image src="/logo-icon.png" alt="PolyMind" width={22} height={22} />
-            <span className="text-sm font-bold text-white">PolyMind</span>
+            <Image
+              src="/logo-icon.png"
+              alt="PolyMind"
+              width={20}
+              height={20}
+              style={{ height: "auto" }}
+              priority
+            />
+            <span className="text-sm font-semibold text-[#F4F4F5]">PolyMind</span>
           </div>
         </div>
 
         {/* Central Auth Container */}
-        <div className="my-auto mx-auto w-full max-w-[420px] py-8">
+        <div className="my-auto mx-auto w-full max-w-[400px] py-8">
           <div className="mb-6 text-center lg:text-left">
-            <h2 className="text-2xl font-bold tracking-tight text-white">Create an account</h2>
-            <p className="text-xs text-slate-400 mt-1">
+            <h2 className="text-xl font-semibold tracking-tight text-[#F4F4F5]">Create an account</h2>
+            <p className="text-xs text-[#A1A1AA] mt-1">
               Start comparing multiple AI models in a unified, high-performance workspace.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-800/80 bg-surface-900/60 p-2 sm:p-4 backdrop-blur-xl shadow-2xl shadow-indigo-950/20">
+          <div className="rounded-xl border border-white/[0.08] bg-[#121212] p-2 sm:p-4 shadow-xl">
             <Suspense
               fallback={
-                <div className="h-96 w-full animate-pulse rounded-xl bg-surface-900/80 border border-slate-800 flex items-center justify-center text-xs text-slate-500">
+                <div className="h-96 w-full animate-pulse rounded-lg bg-[#181818] border border-white/[0.08] flex items-center justify-center text-xs text-[#71717A]">
                   Loading registration...
                 </div>
               }
@@ -202,19 +164,19 @@ export default function SignUpPage() {
                   elements: {
                     rootBox: "w-full",
                     card: "bg-transparent shadow-none border-0 p-2 sm:p-4",
-                    headerTitle: "text-lg font-bold text-slate-100",
-                    headerSubtitle: "text-xs text-slate-400",
+                    headerTitle: "text-base font-semibold text-[#F4F4F5]",
+                    headerSubtitle: "text-xs text-[#A1A1AA]",
                     formButtonPrimary:
-                      "bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold py-2.5 transition shadow-lg shadow-indigo-600/25 rounded-lg",
+                      "bg-white hover:bg-[#E4E4E7] text-[#0A0A0A] text-xs font-semibold py-2.5 transition duration-150 rounded-lg",
                     formFieldInput:
-                      "bg-surface-950 border-slate-800 text-slate-200 text-xs focus:ring-indigo-500 focus:border-indigo-500 rounded-lg",
-                    formFieldLabel: "text-xs font-medium text-slate-300",
-                    footerActionLink: "text-indigo-400 hover:text-indigo-300 font-medium text-xs",
-                    dividerLine: "bg-slate-800",
-                    dividerText: "text-[11px] text-slate-500 uppercase",
+                      "bg-[#181818] border-white/[0.08] text-[#F4F4F5] text-xs focus:ring-1 focus:ring-white/20 focus:border-white/20 rounded-lg",
+                    formFieldLabel: "text-xs font-medium text-[#A1A1AA]",
+                    footerActionLink: "text-[#F4F4F5] hover:underline font-medium text-xs",
+                    dividerLine: "bg-white/[0.08]",
+                    dividerText: "text-[11px] text-[#71717A] uppercase",
                     socialButtonsBlockButton:
-                      "border-slate-800 bg-surface-950 hover:bg-surface-800 text-slate-200 text-xs transition rounded-lg",
-                    socialButtonsBlockButtonText: "text-slate-200 font-medium text-xs",
+                      "border-white/[0.08] bg-[#181818] hover:bg-[#222222] text-[#F4F4F5] text-xs transition duration-150 rounded-lg",
+                    socialButtonsBlockButtonText: "text-[#F4F4F5] font-medium text-xs",
                   },
                 }}
               />
@@ -223,8 +185,8 @@ export default function SignUpPage() {
         </div>
 
         {/* Minimalist footer */}
-        <div className="text-center text-[11px] text-slate-500 pt-4">
-          Developed &amp; Maintained by <span className="text-slate-300 font-medium">Mohammed Irfan</span> &bull; End-to-end encrypted
+        <div className="text-center text-[11px] text-[#71717A] pt-4">
+          End-to-end encrypted
         </div>
       </div>
     </div>

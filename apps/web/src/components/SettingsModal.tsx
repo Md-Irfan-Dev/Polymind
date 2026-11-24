@@ -2,6 +2,7 @@
 
 import { CheckCircle2, X } from "lucide-react";
 import { useState } from "react";
+import { ModelIcon } from "@/components/ModelIcon";
 import type { ProviderStatus } from "@/lib/types";
 
 interface SettingsModalProps {
@@ -35,15 +36,15 @@ export function SettingsModal({ open, providers, onClose, onSaveKey }: SettingsM
       }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
     >
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-700 bg-surface-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl border border-white/[0.08] bg-[#121212] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <div>
-            <h2 className="text-base font-semibold text-white">Bring Your Own API Keys (BYOK)</h2>
-            <p className="text-xs text-slate-400">
-              Stored locally in your SQLite database. Start free with Google Gemini, Groq, OpenRouter, or Ollama.
+            <h2 className="text-sm font-semibold text-[#F4F4F5]">Bring Your Own API Keys (BYOK)</h2>
+            <p className="text-xs text-[#A1A1AA] mt-0.5">
+              Stored locally in your database. Start free with Google Gemini, Groq, OpenRouter, or Ollama.
             </p>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-surface-800 hover:text-white">
+          <button onClick={onClose} className="rounded p-1 text-[#71717A] hover:bg-white/[0.06] hover:text-[#F4F4F5] transition duration-150">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -52,24 +53,25 @@ export function SettingsModal({ open, providers, onClose, onSaveKey }: SettingsM
           {providers.map((p) => {
             const isOllama = p.provider === "ollama";
             return (
-              <div key={p.provider} className="rounded-xl border border-slate-800 bg-surface-950/70 p-4">
+              <div key={p.provider} className="rounded-xl border border-white/[0.08] bg-[#181818] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-white">{p.label}</span>
+                    <ModelIcon provider={p.provider} className="h-4 w-4 shrink-0 rounded-sm" />
+                    <span className="text-xs font-semibold text-[#F4F4F5]">{p.label}</span>
                     {p.has_free_tier && (
-                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                      <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
                         Free Tier Available
                       </span>
                     )}
                     {p.is_configured && (
-                      <span className="flex items-center gap-1 text-[11px] text-emerald-400">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span className="flex items-center gap-1 text-[11px] text-emerald-400 font-mono">
+                        <CheckCircle2 className="h-3 w-3" />
                         Configured {p.masked_key ? `(${p.masked_key})` : ""}
                       </span>
                     )}
                   </div>
                 </div>
-                <p className="mt-1 text-xs text-slate-400">{p.signup_hint}</p>
+                <p className="mt-1 text-xs text-[#71717A]">{p.signup_hint}</p>
 
                 <div className="mt-3 flex gap-2">
                   {isOllama ? (
@@ -78,7 +80,7 @@ export function SettingsModal({ open, providers, onClose, onSaveKey }: SettingsM
                       value={draftUrls[p.provider] ?? p.base_url ?? "http://localhost:11434"}
                       onChange={(e) => setDraftUrls((prev) => ({ ...prev, [p.provider]: e.target.value }))}
                       placeholder="http://localhost:11434"
-                      className="flex-1 rounded-lg border border-slate-700 bg-surface-900 px-3 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                      className="flex-1 rounded-lg border border-white/[0.08] bg-[#101010] px-3 py-1.5 text-xs text-[#F4F4F5] placeholder-[#71717A] focus:border-white/[0.2] focus:outline-none"
                     />
                   ) : (
                     <input
@@ -86,13 +88,13 @@ export function SettingsModal({ open, providers, onClose, onSaveKey }: SettingsM
                       value={draftKeys[p.provider] ?? ""}
                       onChange={(e) => setDraftKeys((prev) => ({ ...prev, [p.provider]: e.target.value }))}
                       placeholder={p.is_configured ? "Enter new key to replace or leave blank to clear" : `Paste ${p.label} API key`}
-                      className="flex-1 rounded-lg border border-slate-700 bg-surface-900 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                      className="flex-1 rounded-lg border border-white/[0.08] bg-[#101010] px-3 py-1.5 text-xs text-[#F4F4F5] placeholder-[#71717A] focus:border-white/[0.2] focus:outline-none"
                     />
                   )}
                   <button
                     onClick={() => handleSave(p.provider)}
                     disabled={saving === p.provider}
-                    className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                    className="rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0A] hover:bg-[#E4E4E7] transition duration-150 disabled:opacity-40"
                   >
                     {saving === p.provider ? "Saving..." : "Save"}
                   </button>
