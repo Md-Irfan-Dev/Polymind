@@ -26,6 +26,11 @@ export const useAppAuth = () => useContext(AuthContext);
 function ClerkStateSync({ children }: { children: React.ReactNode }) {
   const { getToken, userId } = useAuth();
   const { isLoaded, isSignedIn, user } = useUser();
+  const [mounted, setMounted] = React.useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Keep latest getToken in a ref and register synchronously so child effects always have it
   const getTokenRef = React.useRef(getToken);
@@ -48,13 +53,15 @@ function ClerkStateSync({ children }: { children: React.ReactNode }) {
     });
   }, [getToken]);
 
+  const effectiveLoaded = mounted && isLoaded;
+
   return (
     <AuthContext.Provider
       value={{
-        isLoaded,
-        isSignedIn: Boolean(isSignedIn),
-        userId: userId || null,
-        user,
+        isLoaded: effectiveLoaded,
+        isSignedIn: effectiveLoaded ? Boolean(isSignedIn) : false,
+        userId: effectiveLoaded ? userId || null : null,
+        user: effectiveLoaded ? user : null,
         isClerkConfigured: true,
       }}
     >

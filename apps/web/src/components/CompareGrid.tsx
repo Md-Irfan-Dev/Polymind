@@ -667,7 +667,7 @@ export function CompareGrid({
           PolyMind Workspace
         </h2>
         <p className="mt-2 text-xs sm:text-sm text-[#A1A1AA] leading-relaxed">
-          Select models above and enter a prompt to benchmark outputs side by side in real-time.
+          Select models below and enter a prompt to benchmark outputs side by side in real-time.
         </p>
       </div>
     </div>

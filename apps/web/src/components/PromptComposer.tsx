@@ -255,7 +255,7 @@ export function PromptComposer({
   }
 
   return (
-    <div className="shrink-0 z-20 bg-[#0A0A0A] px-3 py-3 sm:px-6 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="shrink-0 z-20 bg-[#0A0A0A] px-2.5 py-2.5 sm:px-6 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div ref={containerRef} className="relative mx-auto max-w-4xl">
         {/* Optional Inline System Prompt Drawer */}
         {sysEditorOpen && (
@@ -285,7 +285,7 @@ export function PromptComposer({
 
         {/* Slash Actions Menu ("/ for actions") */}
         {slashOpen && (
-          <div className="absolute bottom-full left-0 mb-2 w-72 rounded-2xl border border-white/[0.1] bg-[#141416] p-1.5 shadow-2xl z-40">
+          <div className="absolute bottom-full left-0 mb-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-white/[0.1] bg-[#141416] p-1.5 shadow-2xl z-40">
             <div className="px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-[#71717A]">
               Quick Actions
             </div>
@@ -432,7 +432,7 @@ export function PromptComposer({
         )}
 
         {/* Main Reference-Style Rounded Composer Box */}
-        <div className="rounded-[22px] border border-white/[0.1] bg-[#141416] px-4 pt-3.5 pb-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.45)] transition-colors duration-150 focus-within:border-white/[0.18]">
+        <div className="rounded-[22px] border border-white/[0.1] bg-[#141416] px-3 pt-3 pb-2 sm:px-4 sm:pt-3.5 sm:pb-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.45)] transition-colors duration-150 focus-within:border-white/[0.18]">
           {/* Top Input Row */}
           <textarea
             ref={textareaRef}
@@ -447,7 +447,7 @@ export function PromptComposer({
           {/* Bottom Toolbar Row */}
           <div className="mt-2.5 flex items-center justify-between gap-2">
             {/* Left Controls: + Attach & Model Selector */}
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex flex-1 min-w-0 items-center gap-1 sm:gap-2 overflow-hidden">
               {/* + Button (Attach Docs / Knowledge Base) */}
               <button
                 type="button"
@@ -466,8 +466,8 @@ export function PromptComposer({
               </button>
 
               {/* Model Selector Trigger with Hover Tooltip ("Select Model Ctrl+/") */}
-              <div className="relative group min-w-0">
-                <div className="pointer-events-none absolute -top-9 left-0 hidden group-hover:flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/[0.12] bg-[#1C1C1F] px-2.5 py-1 text-[11px] font-medium text-[#E4E4E7] shadow-lg">
+              <div className="relative group flex-1 min-w-0">
+                <div className="pointer-events-none absolute -top-9 left-0 hidden md:group-hover:flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/[0.12] bg-[#1C1C1F] px-2.5 py-1 text-[11px] font-medium text-[#E4E4E7] shadow-lg">
                   <span>Select Model</span>
                   <span className="text-[#71717A] font-mono text-[10px]">Ctrl+/</span>
                 </div>
@@ -478,9 +478,9 @@ export function PromptComposer({
                     setModelMenuOpen((v) => !v);
                     setModeMenuOpen(false);
                   }}
-                  className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition hover:bg-white/[0.06] min-w-0"
+                  className="flex max-w-full items-center gap-1 rounded-lg px-1.5 sm:px-2 py-1 text-xs font-medium transition hover:bg-white/[0.06] min-w-0"
                 >
-                  <span className="truncate text-[#818CF8] max-w-[140px] sm:max-w-[220px]">
+                  <span className="truncate text-[#818CF8]">
                     {primaryModelName}
                   </span>
                   {extraCount > 0 && (
@@ -496,7 +496,7 @@ export function PromptComposer({
             </div>
 
             {/* Right Controls: Undo Boost (when active), Auto/Mode Dropdown, Mic, Circular White Action Button */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
               {canUndoBoost && onUndoBoost && !isStreaming && (
                 <button
                   type="button"
@@ -505,7 +505,7 @@ export function PromptComposer({
                   title="Restore original prompt before Prompt Boost"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  <span>Undo Boost</span>
+                  <span className="hidden sm:inline">Undo Boost</span>
                 </button>
               )}
               {/* Auto / Mode Selector */}
@@ -516,11 +516,11 @@ export function PromptComposer({
                     setModeMenuOpen((v) => !v);
                     setModelMenuOpen(false);
                   }}
-                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-[#A1A1AA] transition hover:bg-white/[0.06] hover:text-[#F4F4F5]"
+                  className="flex items-center gap-1 sm:gap-1.5 rounded-lg px-1.5 sm:px-2.5 py-1 text-xs font-medium text-[#A1A1AA] transition hover:bg-white/[0.06] hover:text-[#F4F4F5]"
                   title="Broadcast & Prompt options"
                 >
                   <Shield className="h-3.5 w-3.5 text-[#A1A1AA]" />
-                  <span>{isBoosting ? "Boosting..." : "Auto"}</span>
+                  <span className="hidden sm:inline">{isBoosting ? "Boosting..." : "Auto"}</span>
                   <ChevronDown className="h-3 w-3 text-[#71717A]" />
                 </button>
 

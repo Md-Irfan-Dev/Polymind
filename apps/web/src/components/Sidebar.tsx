@@ -202,7 +202,7 @@ export function Sidebar({
                             >
                               {chat.title}
                             </button>
-                            <div className="ml-1 hidden items-center gap-0.5 group-hover:flex">
+                            <div className="ml-1 flex items-center gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-150">
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();

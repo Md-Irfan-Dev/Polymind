@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import React, { Suspense } from "react";
 import { SignIn } from "@clerk/nextjs";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { AuthShowcasePanel } from "@/components/AuthShowcasePanel";
+
+export const metadata: Metadata = {
+  title: "Sign In",
+  description: "Sign in to your PolyMind multi-AI comparison workspace.",
+  robots: { index: false, follow: true },
+};
 
 export default function SignInPage() {
   return (

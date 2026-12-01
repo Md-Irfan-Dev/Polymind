@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import React, { Suspense } from "react";
 import { SignUp } from "@clerk/nextjs";
 import Link from "next/link";
@@ -5,6 +6,12 @@ import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { AuthShowcasePanel } from "@/components/AuthShowcasePanel";
 import { SHOWCASE_MODELS } from "@/lib/models";
+
+export const metadata: Metadata = {
+  title: "Create Account",
+  description: "Create a PolyMind workspace to benchmark frontier LLMs side-by-side.",
+  robots: { index: false, follow: true },
+};
 
 export default function SignUpPage() {
   return (
