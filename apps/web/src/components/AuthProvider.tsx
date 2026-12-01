@@ -27,10 +27,21 @@ function ClerkStateSync({ children }: { children: React.ReactNode }) {
   const { getToken, userId } = useAuth();
   const { isLoaded, isSignedIn, user } = useUser();
 
+  // Keep latest getToken in a ref and register synchronously so child effects always have it
+  const getTokenRef = React.useRef(getToken);
+  getTokenRef.current = getToken;
+  setAuthTokenGetter(async () => {
+    try {
+      return await getTokenRef.current();
+    } catch {
+      return null;
+    }
+  });
+
   useEffect(() => {
     setAuthTokenGetter(async () => {
       try {
-        return await getToken();
+        return await getTokenRef.current();
       } catch {
         return null;
       }

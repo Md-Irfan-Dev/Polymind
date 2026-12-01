@@ -36,6 +36,7 @@ interface CompareGridProps {
   turns: Turn[];
   models: ModelInfo[];
   layoutMode?: LayoutMode;
+  isLoading?: boolean;
   onSelectWinner: (turnId: string, messageId: string) => void;
   onOpenCitations: (citations: Citation[], activeId?: number) => void;
   onRetry?: (turnId: string, messageId: string, modelId: string) => void;
@@ -45,11 +46,12 @@ export function CompareGrid({
   turns,
   models,
   layoutMode = "columns",
+  isLoading = false,
   onSelectWinner,
   onOpenCitations,
   onRetry,
 }: CompareGridProps) {
-  const { isSignedIn } = useAppAuth();
+  const { isLoaded, isSignedIn } = useAppAuth();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeTabs, setActiveTabs] = useState<Record<string, string>>({});
 
@@ -364,8 +366,19 @@ export function CompareGrid({
     );
   }
 
+  if ((!isLoaded || isLoading) && turns.length === 0) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-8">
+        <div className="flex items-center gap-2 text-xs text-[#71717A]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#6366F1]" />
+          <span>{isLoading ? "Loading conversation..." : "Loading workspace..."}</span>
+        </div>
+      </div>
+    );
+  }
+
   // Guest view when user is NOT signed in
-  if (!isSignedIn) {
+  if (isLoaded && !isSignedIn) {
     if (demoActive && simulatedTurn) {
       const userMsg = simulatedTurn.messages.find((m) => m.role === "user");
       const assistantMsgs = simulatedTurn.messages.filter((m) => m.role === "assistant");

@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, KeyRound, Lock, LogIn, MessageSquarePlus, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check, Lock, LogIn, MessageSquarePlus, Pencil, Trash2, X } from "lucide-react";
 import type { ConversationSummary } from "@/lib/types";
 import { useAppAuth } from "@/components/AuthProvider";
-import { UserAccountNav } from "@/components/UserAccountNav";
+import { type SettingsTab, UserAccountNav } from "@/components/UserAccountNav";
 
 interface SidebarProps {
   chats: ConversationSummary[];
@@ -14,8 +15,9 @@ interface SidebarProps {
   isOpen?: boolean;
   onSelectChat: (id: string) => void;
   onNewChat: () => void;
+  onRenameChat: (id: string, title: string) => Promise<void>;
   onDeleteChat: (id: string) => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (tab?: SettingsTab) => void;
   onClose?: () => void;
 }
 
@@ -26,11 +28,26 @@ export function Sidebar({
   isOpen = true,
   onSelectChat,
   onNewChat,
+  onRenameChat,
   onDeleteChat,
   onOpenSettings,
   onClose,
 }: SidebarProps) {
-  const { isSignedIn } = useAppAuth();
+  const { isLoaded, isSignedIn } = useAppAuth();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftTitle, setDraftTitle] = useState("");
+
+  const startRename = (chat: ConversationSummary) => {
+    setEditingId(chat.id);
+    setDraftTitle(chat.title);
+  };
+
+  const commitRename = async (id: string) => {
+    const trimmed = draftTitle.trim();
+    setEditingId(null);
+    if (!trimmed) return;
+    await onRenameChat(id, trimmed);
+  };
 
   const handleSelectChat = (id: string) => {
     onSelectChat(id);
@@ -46,8 +63,8 @@ export function Sidebar({
     }
   };
 
-  const handleOpenSettings = () => {
-    onOpenSettings();
+  const handleOpenSettings = (tab?: SettingsTab) => {
+    onOpenSettings(tab);
     if (typeof window !== "undefined" && window.innerWidth < 768) {
       onClose?.();
     }
@@ -103,10 +120,11 @@ export function Sidebar({
           </div>
 
           <div className="p-3">
-            {isSignedIn ? (
+            {!isLoaded || isSignedIn ? (
               <button
                 onClick={handleNewChat}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#0A0A0A] transition duration-150 hover:bg-[#E4E4E7]"
+                disabled={!isLoaded}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#0A0A0A] transition duration-150 hover:bg-[#E4E4E7] disabled:opacity-50"
               >
                 <MessageSquarePlus className="h-4 w-4" />
                 <span>New Chat</span>
@@ -126,7 +144,12 @@ export function Sidebar({
             <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
               Conversations
             </p>
-            {isSignedIn ? (
+            {!isLoaded ? (
+              <div className="space-y-1.5 px-2.5 py-2">
+                <div className="h-7 w-full animate-pulse rounded-md bg-white/[0.04]" />
+                <div className="h-7 w-4/5 animate-pulse rounded-md bg-white/[0.04]" />
+              </div>
+            ) : isSignedIn ? (
               <div className="space-y-0.5">
                 {chats.length === 0 ? (
                   <div className="px-2.5 py-6 text-center">
@@ -135,6 +158,7 @@ export function Sidebar({
                 ) : (
                   chats.map((chat) => {
                     const active = chat.id === activeChatId;
+                    const isEditing = editingId === chat.id;
                     return (
                       <div
                         key={chat.id}
@@ -144,23 +168,64 @@ export function Sidebar({
                             : "text-[#A1A1AA] hover:bg-white/[0.04] hover:text-[#F4F4F5]"
                         }`}
                       >
-                        <button
-                          onClick={() => handleSelectChat(chat.id)}
-                          className="flex-1 truncate text-left"
-                          title={chat.title}
-                        >
-                          {chat.title}
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteChat(chat.id);
-                          }}
-                          className="ml-2 hidden rounded p-1 text-[#71717A] hover:bg-red-500/10 hover:text-red-400 group-hover:block transition duration-150"
-                          title="Delete chat"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {isEditing ? (
+                          <div className="flex flex-1 items-center gap-1 min-w-0">
+                            <input
+                              autoFocus
+                              value={draftTitle}
+                              onChange={(e) => setDraftTitle(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") void commitRename(chat.id);
+                                if (e.key === "Escape") setEditingId(null);
+                              }}
+                              onBlur={() => void commitRename(chat.id)}
+                              className="flex-1 min-w-0 rounded border border-white/[0.16] bg-[#121212] px-1.5 py-0.5 text-xs text-[#F4F4F5] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                void commitRename(chat.id);
+                              }}
+                              className="rounded p-1 text-emerald-400 hover:bg-emerald-500/10"
+                              title="Save title"
+                            >
+                              <Check className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleSelectChat(chat.id)}
+                              className="flex-1 truncate text-left"
+                              title={chat.title}
+                            >
+                              {chat.title}
+                            </button>
+                            <div className="ml-1 hidden items-center gap-0.5 group-hover:flex">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  startRename(chat);
+                                }}
+                                className="rounded p-1 text-[#71717A] hover:bg-white/[0.08] hover:text-[#F4F4F5] transition duration-150"
+                                title="Rename chat"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteChat(chat.id);
+                                }}
+                                className="rounded p-1 text-[#71717A] hover:bg-red-500/10 hover:text-red-400 transition duration-150"
+                                title="Delete chat"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </div>
                     );
                   })
@@ -187,26 +252,11 @@ export function Sidebar({
           </div>
 
           <div className="space-y-2 border-t border-white/[0.08] p-3">
-            <UserAccountNav />
-            <button
-              onClick={handleOpenSettings}
-              className="flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-[#181818] px-3 py-2 text-xs font-medium text-[#A1A1AA] transition duration-150 hover:border-white/[0.16] hover:text-[#F4F4F5]"
-            >
-              <span className="flex items-center gap-2">
-                <KeyRound className="h-3.5 w-3.5 text-[#71717A]" />
-                API Keys &amp; Providers
-              </span>
-              <span
-                className={`rounded px-1.5 py-0.5 text-[10px] font-mono border ${
-                  configuredCount > 0
-                    ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-                    : "border-white/[0.08] bg-white/[0.04] text-[#71717A]"
-                }`}
-              >
-                {configuredCount} ready
-              </span>
-            </button>
-            <div className="pt-2 text-center text-[10px] text-[#52525B] tracking-tight">
+            <UserAccountNav
+              configuredCount={configuredCount}
+              onOpenSettings={handleOpenSettings}
+            />
+            <div className="pt-1 text-center text-[10px] text-[#52525B] tracking-tight">
               Developed &amp; Maintained by Mohammed Irfan
             </div>
           </div>

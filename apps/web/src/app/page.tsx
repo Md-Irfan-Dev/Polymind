@@ -27,19 +27,26 @@ import type {
 
 export default function HomePage() {
   const router = useRouter();
-  const { isSignedIn } = useAppAuth();
+  const { isLoaded, isSignedIn, userId } = useAppAuth();
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [chats, setChats] = useState<ConversationSummary[]>([]);
   const [activeChat, setActiveChat] = useState<ConversationDetail | null>(null);
+  const activeChatRef = useRef<ConversationDetail | null>(null);
+  activeChatRef.current = activeChat;
   const [selectedModels, setSelectedModels] = useState<string[]>(FALLBACK_MODELS);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("columns");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [promptInput, setPromptInput] = useState("");
+  const [preBoostPrompt, setPreBoostPrompt] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isLoadingChat, setIsLoadingChat] = useState(false);
   const [isBoosting, setIsBoosting] = useState(false);
+  const chatCacheRef = useRef<Record<string, ConversationDetail>>({});
+  const selectingChatIdRef = useRef<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"appearance" | "api_keys">("appearance");
   const [kbModalOpen, setKbModalOpen] = useState(false);
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBaseDetail[]>([]);
   const [activeKbIds, setActiveKbIds] = useState<string[]>([]);
@@ -49,6 +56,7 @@ export default function HomePage() {
   const abortRef = useRef<AbortController | null>(null);
 
   const loadBootstrap = useCallback(async () => {
+    if (!isLoaded) return;
     try {
       const [modelList, providerList] = await Promise.all([
         api.listModels(),
@@ -64,17 +72,34 @@ export default function HomePage() {
         ]);
         setChats(chatList);
         setKnowledgeBases(kbList);
-        if (chatList.length > 0 && !activeChat) {
+        if (chatList.length > 0 && !activeChatRef.current) {
           const detail = await api.getChat(chatList[0].id);
+          chatCacheRef.current[detail.id] = detail;
           setActiveChat(detail);
           if (detail.active_models.length > 0) setSelectedModels(detail.active_models);
           setSystemPrompt(detail.system_prompt);
         }
+        // Quietly prefetch next 4 recent chats into cache so switching is instant
+        const prefetchIds = chatList
+          .slice(0, 5)
+          .map((c) => c.id)
+          .filter((id) => !chatCacheRef.current[id]);
+        if (prefetchIds.length > 0) {
+          void Promise.allSettled(
+            prefetchIds.map(async (id) => {
+              const detail = await api.getChat(id);
+              chatCacheRef.current[id] = detail;
+            }),
+          );
+        }
+      } else {
+        setChats([]);
+        setKnowledgeBases([]);
       }
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Failed to connect to backend API");
     }
-  }, [activeChat, isSignedIn]);
+  }, [isLoaded, isSignedIn]);
 
   useEffect(() => {
     void loadBootstrap();
@@ -93,8 +118,7 @@ export default function HomePage() {
         setSidebarOpen(false);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSignedIn]);
+  }, [loadBootstrap, isSignedIn, userId]);
 
   const handleToggleSidebar = () => {
     setSidebarOpen((prev) => {
@@ -124,11 +148,51 @@ export default function HomePage() {
   };
 
   const handleSelectChat = async (id: string) => {
-    const detail = await api.getChat(id);
-    setActiveChat(detail);
-    setSystemPrompt(detail.system_prompt);
-    if (detail.active_models.length > 0) {
-      setSelectedModels(detail.active_models);
+    selectingChatIdRef.current = id;
+    const cached = chatCacheRef.current[id];
+
+    if (cached) {
+      setActiveChat(cached);
+      setSystemPrompt(cached.system_prompt);
+      if (cached.active_models.length > 0) {
+        setSelectedModels(cached.active_models);
+      }
+      setIsLoadingChat(false);
+    } else {
+      const summary = chats.find((c) => c.id === id);
+      setIsLoadingChat(true);
+      setActiveChat({
+        id,
+        title: summary?.title ?? "Loading...",
+        project_id: summary?.project_id ?? null,
+        active_models: summary?.active_models ?? selectedModels,
+        system_prompt: "",
+        created_at: summary?.created_at ?? new Date().toISOString(),
+        updated_at: summary?.updated_at ?? new Date().toISOString(),
+        turns: [],
+      });
+      if (summary?.active_models && summary.active_models.length > 0) {
+        setSelectedModels(summary.active_models);
+      }
+    }
+
+    try {
+      const detail = await api.getChat(id);
+      chatCacheRef.current[id] = detail;
+      if (selectingChatIdRef.current !== id) return;
+      setActiveChat(detail);
+      setSystemPrompt(detail.system_prompt);
+      if (detail.active_models.length > 0) {
+        setSelectedModels(detail.active_models);
+      }
+    } catch (err) {
+      if (selectingChatIdRef.current === id) {
+        setErrorBanner(err instanceof Error ? err.message : "Failed to load conversation");
+      }
+    } finally {
+      if (selectingChatIdRef.current === id) {
+        setIsLoadingChat(false);
+      }
     }
   };
 
@@ -138,16 +202,31 @@ export default function HomePage() {
       return;
     }
     const created = await api.createChat({ active_models: selectedModels, system_prompt: systemPrompt });
+    chatCacheRef.current[created.id] = created;
     setActiveChat(created);
     await refreshChats();
   };
 
   const handleDeleteChat = async (id: string) => {
     await api.deleteChat(id);
+    delete chatCacheRef.current[id];
     if (activeChat?.id === id) {
       setActiveChat(null);
     }
     await refreshChats();
+  };
+
+  const handleRenameChat = async (id: string, title: string) => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    const updated = await api.updateChat(id, { title: trimmed });
+    setChats((prev) => prev.map((c) => (c.id === id ? { ...c, title: updated.title } : c)));
+    if (chatCacheRef.current[id]) {
+      chatCacheRef.current[id] = { ...chatCacheRef.current[id], title: updated.title };
+    }
+    if (activeChat?.id === id) {
+      setActiveChat((prev) => (prev ? { ...prev, title: updated.title } : prev));
+    }
   };
 
   const handleToggleModel = (modelId: string) => {
@@ -225,10 +304,12 @@ export default function HomePage() {
       return;
     }
     if (!promptInput.trim()) return;
+    const original = promptInput;
     setIsBoosting(true);
     setErrorBanner(null);
     try {
-      const res = await api.boostPrompt(promptInput, selectedModels[0]);
+      const res = await api.boostPrompt(original, selectedModels[0]);
+      setPreBoostPrompt(original);
       setPromptInput(res.enhanced);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Prompt boost failed");
@@ -237,7 +318,19 @@ export default function HomePage() {
     }
   };
 
-  const applyStreamFrame = (frame: StreamFrame, promptText: string, modelsSnapshot: string[]) => {
+  const handleUndoBoost = () => {
+    if (preBoostPrompt !== null) {
+      setPromptInput(preBoostPrompt);
+      setPreBoostPrompt(null);
+    }
+  };
+
+  const applyStreamFrame = (
+    frame: StreamFrame,
+    promptText: string,
+    modelsSnapshot: string[],
+    optimisticTurnId?: string,
+  ) => {
     setActiveChat((prev) => {
       if (!prev) return prev;
 
@@ -283,7 +376,14 @@ export default function HomePage() {
           created_at: now,
           messages: [userMsg, ...assistantStubs],
         };
-        return { ...prev, turns: [...prev.turns, newTurn] };
+        const hasOptimistic =
+          optimisticTurnId && prev.turns.some((t) => t.id === optimisticTurnId);
+        return {
+          ...prev,
+          turns: hasOptimistic
+            ? prev.turns.map((t) => (t.id === optimisticTurnId ? newTurn : t))
+            : [...prev.turns, newTurn],
+        };
       }
 
       if (frame.event === "model_failover") {
@@ -405,19 +505,84 @@ export default function HomePage() {
 
     setErrorBanner(null);
     setPromptInput("");
+    setPreBoostPrompt(null);
     setIsStreaming(true);
 
     const controller = new AbortController();
     abortRef.current = controller;
 
+    const modelsSnapshot = [...selectedModels];
+    const now = new Date().toISOString();
+    const optimisticTurnId = `optimistic-turn-${Date.now()}`;
+    const optimisticTurn: Turn = {
+      id: optimisticTurnId,
+      turn_index: activeChat?.turns.length ?? 0,
+      selected_response_id: null,
+      created_at: now,
+      messages: [
+        {
+          id: `optimistic-user-${Date.now()}`,
+          turn_id: optimisticTurnId,
+          role: "user",
+          model_id: null,
+          content: promptText,
+          status: "completed",
+          error_message: null,
+          citations: [],
+          input_tokens: 0,
+          output_tokens: 0,
+          cost_usd: 0,
+          ttft_ms: null,
+          total_ms: null,
+          created_at: now,
+        },
+        ...modelsSnapshot.map((mid, idx) => ({
+          id: `optimistic-asst-${Date.now()}-${idx}`,
+          turn_id: optimisticTurnId,
+          role: "assistant" as const,
+          model_id: mid,
+          content: "",
+          status: "streaming" as const,
+          error_message: null,
+          citations: [],
+          input_tokens: 0,
+          output_tokens: 0,
+          cost_usd: 0,
+          ttft_ms: null,
+          total_ms: null,
+          created_at: now,
+        })),
+      ],
+    };
+
+    // Show user prompt & streaming model cards immediately without waiting for network/RAG
+    setActiveChat((prev) => {
+      if (prev) {
+        return { ...prev, turns: [...prev.turns, optimisticTurn] };
+      }
+      return {
+        id: `optimistic-chat-${Date.now()}`,
+        title: promptText.slice(0, 60),
+        project_id: null,
+        active_models: modelsSnapshot,
+        system_prompt: systemPrompt,
+        created_at: now,
+        updated_at: now,
+        turns: [optimisticTurn],
+      };
+    });
+
     try {
       let chat = activeChat;
       if (!chat) {
-        chat = await api.createChat({ active_models: selectedModels, system_prompt: systemPrompt });
-        setActiveChat(chat);
+        const created = await api.createChat({ active_models: modelsSnapshot, system_prompt: systemPrompt });
+        chat = created;
+        setActiveChat((prev) => ({
+          ...created,
+          turns: prev?.turns ?? [],
+        }));
       }
 
-      const modelsSnapshot = [...selectedModels];
       await streamChatTurn(
         chat.id,
         {
@@ -426,16 +591,37 @@ export default function HomePage() {
           system_prompt: systemPrompt,
           knowledge_base_ids: activeKbIds,
         },
-        (frame) => applyStreamFrame(frame, promptText, modelsSnapshot),
+        (frame) => applyStreamFrame(frame, promptText, modelsSnapshot, optimisticTurnId),
         controller.signal,
       );
       // Synchronize with database to ensure tokens, latency and content are 100% up to date
       const freshChat = await api.getChat(chat.id);
+      chatCacheRef.current[freshChat.id] = freshChat;
       setActiveChat(freshChat);
       await refreshChats();
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
-        setErrorBanner(err instanceof Error ? err.message : "Streaming error");
+        const errMsg = err instanceof Error ? err.message : "Streaming error";
+        setErrorBanner(errMsg);
+        setActiveChat((prev) =>
+          prev
+            ? {
+                ...prev,
+                turns: prev.turns.map((t) =>
+                  t.id === optimisticTurnId
+                    ? {
+                        ...t,
+                        messages: t.messages.map((m) =>
+                          m.role === "assistant" && m.status === "streaming"
+                            ? { ...m, status: "error", error_message: errMsg }
+                            : m,
+                        ),
+                      }
+                    : t,
+                ),
+              }
+            : prev,
+        );
       }
     } finally {
       setIsStreaming(false);
@@ -637,26 +823,22 @@ export default function HomePage() {
         isOpen={sidebarOpen}
         onSelectChat={handleSelectChat}
         onNewChat={handleNewChat}
+        onRenameChat={handleRenameChat}
         onDeleteChat={handleDeleteChat}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={(tab) => {
+          setSettingsTab(tab ?? "appearance");
+          setSettingsOpen(true);
+        }}
         onClose={() => setSidebarOpen(false)}
       />
 
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
         <ModelPickerBar
-          models={models}
-          selectedModels={selectedModels}
-          systemPrompt={systemPrompt}
-          activeKbCount={activeKbIds.length}
           layoutMode={layoutMode}
           sidebarOpen={sidebarOpen}
           hasTurns={(activeChat?.turns?.length ?? 0) > 0}
           onToggleSidebar={handleToggleSidebar}
           onSelectLayoutMode={handleSelectLayoutMode}
-          onToggleModel={handleToggleModel}
-          onAddCustomModel={handleAddCustomModel}
-          onUpdateSystemPrompt={setSystemPrompt}
-          onOpenKnowledgeModal={() => setKbModalOpen(true)}
           onExportChat={handleExportChat}
         />
 
@@ -673,6 +855,7 @@ export default function HomePage() {
           turns={activeChat?.turns ?? []}
           models={models}
           layoutMode={layoutMode}
+          isLoading={isLoadingChat}
           onSelectWinner={handleSelectWinner}
           onOpenCitations={(citations) => handleOpenCitations(citations)}
           onRetry={handleRetryModel}
@@ -682,11 +865,24 @@ export default function HomePage() {
           value={promptInput}
           isStreaming={isStreaming}
           isBoosting={isBoosting}
-          selectedModelCount={selectedModels.length}
-          onChange={setPromptInput}
+          canUndoBoost={preBoostPrompt !== null}
+          models={models}
+          selectedModels={selectedModels}
+          activeKbCount={activeKbIds.length}
+          systemPrompt={systemPrompt}
+          onChange={(val) => {
+            setPromptInput(val);
+            if (!val.trim()) setPreBoostPrompt(null);
+          }}
           onSend={handleSend}
           onStop={handleStop}
           onBoost={handleBoostPrompt}
+          onUndoBoost={handleUndoBoost}
+          onToggleModel={handleToggleModel}
+          onAddCustomModel={handleAddCustomModel}
+          onOpenKnowledgeModal={() => setKbModalOpen(true)}
+          onUpdateSystemPrompt={setSystemPrompt}
+          onNewChat={handleNewChat}
         />
 
         <CitationDrawer
@@ -700,6 +896,7 @@ export default function HomePage() {
 
       <SettingsModal
         open={settingsOpen}
+        initialTab={settingsTab}
         providers={providers}
         onClose={() => setSettingsOpen(false)}
         onSaveKey={handleSaveProviderKey}

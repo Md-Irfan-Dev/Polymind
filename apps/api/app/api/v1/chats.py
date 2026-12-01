@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.auth import get_current_user_id
 from app.core.database import get_db
@@ -90,9 +90,9 @@ async def get_conversation(
     stmt = (
         select(Conversation)
         .where(Conversation.id == conversation_id)
-        .options(selectinload(Conversation.turns).selectinload(Turn.messages))
+        .options(joinedload(Conversation.turns).joinedload(Turn.messages))
     )
-    conv = (await db.execute(stmt)).scalar_one_or_none()
+    conv = (await db.execute(stmt)).unique().scalar_one_or_none()
     if not conv or (conv.user_id != user_id and conv.user_id != "local-user"):
         raise HTTPException(status_code=404, detail="Conversation not found")
     return conv
