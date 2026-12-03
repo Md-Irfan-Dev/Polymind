@@ -132,6 +132,22 @@ CURATED_MODELS: list[dict] = [
         "context_window": 128000,
     },
     {
+        "id": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "name": "Nemotron 3 Ultra 550B (OpenRouter Free)",
+        "provider": "openrouter",
+        "description": "NVIDIA 550B MoE frontier reasoning & coding model with 1M context on OpenRouter free tier",
+        "has_free_tier": True,
+        "context_window": 1000000,
+    },
+    {
+        "id": "openrouter/openrouter/free",
+        "name": "OpenRouter Auto Free",
+        "provider": "openrouter",
+        "description": "Automatically routes to the best available free model on OpenRouter",
+        "has_free_tier": True,
+        "context_window": 128000,
+    },
+    {
         "id": "ollama/llama3.2",
         "name": "Llama 3.2 (Local Ollama)",
         "provider": "ollama",

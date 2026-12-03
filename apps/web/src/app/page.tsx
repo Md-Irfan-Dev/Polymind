@@ -25,6 +25,13 @@ import type {
   Turn,
 } from "@/lib/types";
 
+function sanitizeSelectedModels(ids: string[], catalog: ModelInfo[]): string[] {
+  if (catalog.length === 0) return ids;
+  const valid = new Set(catalog.map((m) => m.id));
+  const filtered = ids.filter((id) => valid.has(id));
+  return filtered.length > 0 ? filtered : FALLBACK_MODELS;
+}
+
 export default function HomePage() {
   const router = useRouter();
   const { isLoaded, isSignedIn, userId } = useAppAuth();
@@ -76,7 +83,9 @@ export default function HomePage() {
           const detail = await api.getChat(chatList[0].id);
           chatCacheRef.current[detail.id] = detail;
           setActiveChat(detail);
-          if (detail.active_models.length > 0) setSelectedModels(detail.active_models);
+          if (detail.active_models.length > 0) {
+            setSelectedModels(sanitizeSelectedModels(detail.active_models, modelList));
+          }
           setSystemPrompt(detail.system_prompt);
         }
         // Quietly prefetch next 4 recent chats into cache so switching is instant
@@ -155,7 +164,7 @@ export default function HomePage() {
       setActiveChat(cached);
       setSystemPrompt(cached.system_prompt);
       if (cached.active_models.length > 0) {
-        setSelectedModels(cached.active_models);
+        setSelectedModels(sanitizeSelectedModels(cached.active_models, models));
       }
       setIsLoadingChat(false);
     } else {
@@ -172,7 +181,7 @@ export default function HomePage() {
         turns: [],
       });
       if (summary?.active_models && summary.active_models.length > 0) {
-        setSelectedModels(summary.active_models);
+        setSelectedModels(sanitizeSelectedModels(summary.active_models, models));
       }
     }
 
@@ -183,7 +192,7 @@ export default function HomePage() {
       setActiveChat(detail);
       setSystemPrompt(detail.system_prompt);
       if (detail.active_models.length > 0) {
-        setSelectedModels(detail.active_models);
+        setSelectedModels(sanitizeSelectedModels(detail.active_models, models));
       }
     } catch (err) {
       if (selectingChatIdRef.current === id) {

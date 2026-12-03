@@ -76,6 +76,10 @@ export function getProviderFromModel(modelId?: string | null, providerHint?: str
     return "mistral";
   }
 
+  if (combined.includes("amazon") || combined.includes("ergo")) {
+    return "amazon";
+  }
+
   // 2. Provider-level fallbacks (e.g. BYOK settings or provider badges)
   if (p === "gemini" || combined.includes("google")) {
     return "gemini";
@@ -230,6 +234,31 @@ export function ModelIcon({ modelId, provider, className = "h-4 w-4" }: ModelIco
         </svg>
       );
 
+    // Amazon Ergo
+    case "amazon":
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={className}
+          aria-label="Amazon Ergo"
+        >
+          <rect width="24" height="24" rx="5" fill="#FF9900" />
+          <path
+            d="M7 14.5c3.2 2.2 6.8 2.2 10 0m-1.3-1.1l1.7 1-.6 1.8"
+            stroke="#111827"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M12 6.5L8.2 12.2h2.4l1.4-2.3 1.4 2.3h2.4L12 6.5z"
+            fill="#111827"
+          />
+        </svg>
+      );
+
     // Meta Llama
     case "meta":
       return (
@@ -313,22 +342,16 @@ export function ModelIcon({ modelId, provider, className = "h-4 w-4" }: ModelIco
     // OpenRouter
     case "openrouter":
       return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className={className}
-          aria-label="OpenRouter"
-        >
-          <rect width="24" height="24" rx="5" fill="#6366F1" />
-          <path
-            d="M7 8h10M7 12h6M7 16h3"
-            stroke="#FFFFFF"
-            strokeWidth="2.2"
-            strokeLinecap="round"
+        <span className={`relative inline-flex items-center justify-center shrink-0 ${className}`}>
+          <Image
+            src="/models/openrouter.png"
+            alt="OpenRouter"
+            width={32}
+            height={32}
+            unoptimized
+            className="h-full w-full object-contain"
           />
-          <circle cx="17" cy="14" r="2.2" fill="#FFFFFF" />
-        </svg>
+        </span>
       );
 
     default:
