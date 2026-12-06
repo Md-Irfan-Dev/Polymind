@@ -41,6 +41,61 @@ export default function HomePage() {
   const [activeChat, setActiveChat] = useState<ConversationDetail | null>(null);
   const activeChatRef = useRef<ConversationDetail | null>(null);
   activeChatRef.current = activeChat;
+  const chunkBufferRef = useRef<Record<string, { turnId: string; delta: string }>>({});
+  const chunkFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushPendingChunks = useCallback(() => {
+    if (chunkFlushTimerRef.current !== null) {
+      clearTimeout(chunkFlushTimerRef.current);
+      chunkFlushTimerRef.current = null;
+    }
+    const pending = chunkBufferRef.current;
+    const keys = Object.keys(pending);
+    if (keys.length === 0) return;
+    chunkBufferRef.current = {};
+
+    setActiveChat((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        turns: prev.turns.map((t) => {
+          let turnChanged = false;
+          const nextMessages = t.messages.map((m) => {
+            const entry = pending[m.id];
+            if (entry && entry.turnId === t.id) {
+              turnChanged = true;
+              return { ...m, content: m.content + entry.delta };
+            }
+            return m;
+          });
+          return turnChanged ? { ...t, messages: nextMessages } : t;
+        }),
+      };
+    });
+  }, []);
+
+  const enqueueChunk = useCallback(
+    (turnId: string, messageId: string, delta: string) => {
+      const existing = chunkBufferRef.current[messageId];
+      if (existing) {
+        existing.delta += delta;
+      } else {
+        chunkBufferRef.current[messageId] = { turnId, delta };
+      }
+      if (chunkFlushTimerRef.current === null) {
+        chunkFlushTimerRef.current = setTimeout(flushPendingChunks, 40);
+      }
+    },
+    [flushPendingChunks],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (chunkFlushTimerRef.current !== null) {
+        clearTimeout(chunkFlushTimerRef.current);
+      }
+    };
+  }, []);
   const [selectedModels, setSelectedModels] = useState<string[]>(FALLBACK_MODELS);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("columns");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -340,6 +395,19 @@ export default function HomePage() {
     modelsSnapshot: string[],
     optimisticTurnId?: string,
   ) => {
+    if (frame.event === "chunk") {
+      enqueueChunk(frame.data.turn_id, frame.data.message_id, frame.data.delta);
+      return;
+    }
+
+    if (
+      frame.event === "model_done" ||
+      frame.event === "model_error" ||
+      frame.event === "stream_complete"
+    ) {
+      flushPendingChunks();
+    }
+
     setActiveChat((prev) => {
       if (!prev) return prev;
 
@@ -414,22 +482,6 @@ export default function HomePage() {
                           },
                         }
                       : m,
-                  ),
-                },
-          ),
-        };
-      }
-
-      if (frame.event === "chunk") {
-        return {
-          ...prev,
-          turns: prev.turns.map((t) =>
-            t.id !== frame.data.turn_id
-              ? t
-              : {
-                  ...t,
-                  messages: t.messages.map((m) =>
-                    m.id === frame.data.message_id ? { ...m, content: m.content + frame.data.delta } : m,
                   ),
                 },
           ),
@@ -672,25 +724,9 @@ export default function HomePage() {
         { message_id: messageId, model_id: modelId },
         (frame) => {
           if (frame.event === "chunk") {
-            setActiveChat((prev) => {
-              if (!prev) return prev;
-              return {
-                ...prev,
-                turns: prev.turns.map((t) =>
-                  t.id !== frame.data.turn_id
-                    ? t
-                    : {
-                        ...t,
-                        messages: t.messages.map((m) =>
-                          m.id === frame.data.message_id
-                            ? { ...m, content: m.content + frame.data.delta }
-                            : m
-                        ),
-                      }
-                ),
-              };
-            });
+            enqueueChunk(frame.data.turn_id, frame.data.message_id, frame.data.delta);
           } else if (frame.event === "model_done") {
+            flushPendingChunks();
             setActiveChat((prev) => {
               if (!prev) return prev;
               return {
@@ -718,6 +754,7 @@ export default function HomePage() {
               };
             });
           } else if (frame.event === "model_error") {
+            flushPendingChunks();
             setActiveChat((prev) => {
               if (!prev) return prev;
               return {

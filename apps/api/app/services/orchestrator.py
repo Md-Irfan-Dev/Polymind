@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.database import AsyncSessionLocal
 from app.models.chat import Conversation, Message, Turn, utc_now
-from app.services.llm_gateway import StreamEvent, stream_model_completion
+from app.services.llm_gateway import StreamEvent, estimate_tokens, stream_model_completion
 from app.services.model_catalog import resolve_provider_credentials
 from app.services.rag.retriever import build_grounded_rag_prompt, hybrid_retrieve
 
@@ -20,9 +20,19 @@ MODEL_FAILOVER_CHAIN: dict[str, list[str]] = {
         "groq/qwen/qwen3.8-27b",
         "openrouter/nvidia/nemotron-3.5-lightning:free",
     ],
-    "gemini/gemini-3.5-flash": [
+    "gemini/gemini-3.5-flash-lite": [
         "gemini/gemini-flash-lite-latest",
-        "openrouter/google/gemma-4-31b-it:free",
+        "gemini/gemini-2.5-flash-lite",
+        "groq/qwen/qwen3.8-27b",
+    ],
+    "gemini/gemini-2.5-flash": [
+        "gemini/gemini-2.5-flash-lite",
+        "gemini/gemini-flash-lite-latest",
+        "groq/qwen/qwen3.8-27b",
+    ],
+    "gemini/gemini-2.5-flash-lite": [
+        "gemini/gemini-flash-lite-latest",
+        "gemini/gemini-3.5-flash-lite",
         "groq/qwen/qwen3.8-27b",
     ],
     "groq/qwen/qwen3.8-27b": [
@@ -44,7 +54,32 @@ MODEL_FAILOVER_CHAIN: dict[str, list[str]] = {
         "groq/qwen/qwen3.8-27b",
         "openrouter/liquid/lfm-3-1.7b:free",
     ],
+    "gemini/gemma-4-31b-it": [
+        "gemini/gemma-4-26b-a4b-it",
+        "gemini/gemini-flash-lite-latest",
+        "openrouter/google/gemma-4-31b-it:free",
+    ],
+    "gemini/gemma-4-26b-a4b-it": [
+        "gemini/gemma-4-31b-it",
+        "gemini/gemini-flash-lite-latest",
+        "openrouter/google/gemma-4-26b-a4b-it:free",
+    ],
     "openrouter/google/gemma-4-31b-it:free": [
+        "openrouter/google/gemma-4-26b-a4b-it:free",
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "openrouter/openrouter/free",
+        "openrouter/nvidia/nemotron-3.5-lightning:free",
+        "groq/qwen/qwen3.8-27b",
+    ],
+    "openrouter/google/gemma-4-26b-a4b-it:free": [
+        "openrouter/google/gemma-4-31b-it:free",
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "openrouter/openrouter/free",
+        "openrouter/nvidia/nemotron-3.5-lightning:free",
+        "groq/qwen/qwen3.8-27b",
+    ],
+    "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": [
+        "openrouter/openrouter/free",
         "openrouter/nvidia/nemotron-3.5-lightning:free",
         "groq/qwen/qwen3.8-27b",
     ],
@@ -82,13 +117,24 @@ def format_sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-def build_context_messages(conversation: Conversation, current_prompt: str, system_override: str | None = None) -> list[dict[str, str]]:
-    """Reconstruct linear chat history by walking turns and picking each turn's chosen winner."""
+def build_context_messages(
+    conversation: Conversation,
+    current_prompt: str,
+    system_override: str | None = None,
+    max_history_tokens: int = 12_000,
+) -> list[dict[str, str]]:
+    """Reconstruct linear chat history by walking turns and picking each turn's chosen winner, bounded by a token budget."""
     history: list[dict[str, str]] = []
     effective_system = (system_override if system_override is not None else conversation.system_prompt).strip()
+    remaining_budget = max_history_tokens
+
     if effective_system:
         history.append({"role": "system", "content": effective_system})
+        remaining_budget -= estimate_tokens(effective_system)
 
+    remaining_budget -= estimate_tokens(current_prompt)
+
+    turn_pairs: list[list[dict[str, str]]] = []
     for turn in sorted(conversation.turns, key=lambda t: t.turn_index):
         user_msg = next((m for m in turn.messages if m.role == "user"), None)
         if not user_msg:
@@ -101,9 +147,22 @@ def build_context_messages(conversation: Conversation, current_prompt: str, syst
         if chosen_msg is None and assistant_msgs:
             chosen_msg = assistant_msgs[0]
 
-        history.append({"role": "user", "content": user_msg.content})
+        pair: list[dict[str, str]] = [{"role": "user", "content": user_msg.content}]
         if chosen_msg:
-            history.append({"role": "assistant", "content": chosen_msg.content})
+            pair.append({"role": "assistant", "content": chosen_msg.content})
+        turn_pairs.append(pair)
+
+    # Keep most recent turns first until token budget is reached
+    kept_pairs: list[list[dict[str, str]]] = []
+    for pair in reversed(turn_pairs):
+        pair_tokens = sum(estimate_tokens(m["content"]) for m in pair)
+        if kept_pairs and remaining_budget - pair_tokens < 0:
+            break
+        remaining_budget -= pair_tokens
+        kept_pairs.append(pair)
+
+    for pair in reversed(kept_pairs):
+        history.extend(pair)
 
     history.append({"role": "user", "content": current_prompt})
     return history

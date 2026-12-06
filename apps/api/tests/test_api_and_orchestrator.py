@@ -225,3 +225,47 @@ async def test_model_auto_failover_on_rate_limit(client: AsyncClient, monkeypatc
     assert turn["messages"][1]["status"] == "completed"
     assert "Recovered response from backup model!" in turn["messages"][1]["content"]
 
+
+@pytest.mark.asyncio
+async def test_gemma_failover_alongside_default_models(client: AsyncClient, monkeypatch):
+    import app.services.orchestrator as orch_mod
+
+    async def fake_stream_gemma_429(model_id, messages, credentials, temperature=0.7, max_tokens=None):
+        if model_id in ("openrouter/google/gemma-4-31b-it:free", "openrouter/google/gemma-4-26b-a4b-it:free"):
+            yield StreamEvent(
+                type="error",
+                model_id=model_id,
+                error="HTTP 429: google/gemma-4-31b-it:free is temporarily rate-limited upstream.",
+            )
+            return
+        yield StreamEvent(type="delta", model_id=model_id, delta=f"OK from {model_id}")
+        yield StreamEvent(type="done", model_id=model_id, input_tokens=5, output_tokens=8, cost_usd=0.0, ttft_ms=20, total_ms=40)
+
+    monkeypatch.setattr(orch_mod, "stream_model_completion", fake_stream_gemma_429)
+
+    chat = (await client.post("/api/v1/chats", json={"title": "Test Gemma Failover"})).json()
+    chat_id = chat["id"]
+
+    stream_res = await client.post(
+        f"/api/v1/chats/{chat_id}/stream",
+        json={
+            "prompt": "Hello Gemma",
+            "models": [
+                "groq/qwen/qwen3.8-27b",
+                "openrouter/nvidia/nemotron-3.5-lightning:free",
+                "openrouter/google/gemma-4-31b-it:free",
+            ],
+        },
+    )
+    assert stream_res.status_code == 200
+    body = stream_res.text
+    assert "event: model_failover" in body
+    assert "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free" in body
+    assert "event: stream_complete" in body
+
+    chat_detail = (await client.get(f"/api/v1/chats/{chat_id}")).json()
+    turn = chat_detail["turns"][0]
+    gemma_slot = next(m for m in turn["messages"] if m["role"] == "assistant" and m["model_id"] == "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free")
+    assert gemma_slot["status"] == "completed"
+    assert "OK from openrouter/nvidia/nemotron-3-ultra-550b-a55b:free" in gemma_slot["content"]
+

@@ -4,8 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowDown,
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
   ChevronRight,
   Copy,
@@ -16,15 +18,17 @@ import {
   Loader2,
   Lock,
   LogIn,
+  Maximize2,
   Play,
   PlayCircle,
   RotateCcw,
   ShieldCheck,
   Sparkles,
   Wand2,
+  X,
   Zap,
 } from "lucide-react";
-import React, { memo, useCallback, useEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useAppAuth } from "@/components/AuthProvider";
@@ -61,6 +65,48 @@ export function CompareGrid({
   const [simulatedTurn, setSimulatedTurn] = useState<Turn | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
   const simulationTimers = useRef<NodeJS.Timeout[]>([]);
+
+  // Auto-scroll refs for conversation container
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
+  const isUserNearBottomRef = useRef(true);
+  const prevTurnsCountRef = useRef(turns.length);
+  const [showJumpToBottom, setShowJumpToBottom] = useState(false);
+  const [expandedCard, setExpandedCard] = useState<{ msg: Message; turnId: string } | null>(null);
+
+  const handleContainerScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isUserNearBottomRef.current = distanceFromBottom < 140;
+    setShowJumpToBottom(distanceFromBottom > 240);
+  }, []);
+
+  const handleJumpToBottom = useCallback(() => {
+    isUserNearBottomRef.current = true;
+    setShowJumpToBottom(false);
+    bottomSentinelRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, []);
+
+  useEffect(() => {
+    const isNewTurn = turns.length > prevTurnsCountRef.current;
+    prevTurnsCountRef.current = turns.length;
+
+    if (turns.length === 0) return;
+
+    if (isNewTurn) {
+      isUserNearBottomRef.current = true;
+      bottomSentinelRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      return;
+    }
+
+    if (isUserNearBottomRef.current) {
+      const el = scrollContainerRef.current;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+  }, [turns]);
 
   const handleCopy = useCallback(async (id: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -222,146 +268,236 @@ export function CompareGrid({
   // If there are turns in active chat, render the chat turns
   if (turns.length > 0) {
     return (
-      <div className="flex-1 space-y-6 sm:space-y-8 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7">
-        {turns.map((turn) => {
-          const userMsg = turn.messages.find((m) => m.role === "user");
-          const assistantMsgs = turn.messages.filter((m) => m.role === "assistant");
-          const gridCols =
-            assistantMsgs.length === 1
-              ? "grid-cols-1"
-              : assistantMsgs.length === 2
-                ? "grid-cols-1 lg:grid-cols-2"
-                : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3";
+      <div className="relative flex flex-1 flex-col min-h-0 overflow-hidden">
+        <div
+          ref={scrollContainerRef}
+          onScroll={handleContainerScroll}
+          className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7"
+        >
+          <div className="mx-auto w-full max-w-[1440px] space-y-8 sm:space-y-10">
+            {turns.map((turn) => {
+              const userMsg = turn.messages.find((m) => m.role === "user");
+              const assistantMsgs = turn.messages.filter((m) => m.role === "assistant");
+              const fastestMsg = assistantMsgs
+                .filter((m) => m.status === "completed" && m.total_ms !== null && m.total_ms > 0)
+                .sort((a, b) => (a.total_ms ?? Infinity) - (b.total_ms ?? Infinity))[0];
+              const gridCols =
+                assistantMsgs.length === 1
+                  ? "grid-cols-1 max-w-4xl mx-auto w-full"
+                  : assistantMsgs.length === 2
+                    ? "grid-cols-1 lg:grid-cols-2"
+                    : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3";
 
-          return (
-            <section key={turn.id} className="space-y-3 sm:space-y-4">
-              {userMsg && (
-                <div className="flex flex-col items-end gap-1.5 max-w-full">
-                  <div className="max-w-2xl rounded-2xl border border-white/[0.08] bg-[#181818] px-4 py-3 text-xs sm:text-sm text-[#F4F4F5] break-words">
-                    <p className="whitespace-pre-wrap">{userMsg.content}</p>
-                  </div>
-                  {userMsg.citations && userMsg.citations.length > 0 && (
-                    <button
-                      onClick={() => onOpenCitations(userMsg.citations)}
-                      className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#121212] px-3 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#F4F4F5] transition duration-150"
-                    >
-                      <BookOpen className="h-3 w-3 text-[#71717A]" />
-                      <span>{userMsg.citations.length} Sources attached</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Layout Mode: Columns */}
-              {layoutMode === "columns" && (
-                <div className="flex flex-row items-stretch gap-3 sm:gap-4 overflow-x-auto pb-4 pt-1 snap-x snap-mandatory scroll-smooth">
-                  {assistantMsgs.map((msg) => (
+              return (
+                <section key={turn.id} className="space-y-4">
+                  {userMsg && (
                     <div
-                      key={msg.id}
-                      className={`flex flex-col shrink-0 min-w-0 snap-center ${
-                        assistantMsgs.length === 1
-                          ? "w-full max-w-4xl"
-                          : assistantMsgs.length === 2
-                            ? "w-[88vw] sm:w-auto sm:flex-1 sm:min-w-[340px]"
-                            : "w-[88vw] sm:w-auto sm:flex-1 sm:min-w-[340px] sm:max-w-[560px]"
+                      className={`flex flex-col items-end gap-1.5 w-full ${
+                        assistantMsgs.length === 1 ? "max-w-4xl mx-auto" : ""
                       }`}
                     >
-                      <ModelResponseCard
-                        msg={msg}
-                        info={models.find((m) => m.id === msg.model_id)}
-                        turnId={turn.id}
-                        isWinner={turn.selected_response_id === msg.id}
-                        assistantMsgsCount={assistantMsgs.length}
-                        isCopied={copiedId === msg.id}
-                        onCopy={handleCopy}
-                        onSelectWinner={onSelectWinner}
-                        onOpenCitations={onOpenCitations}
-                        onRetry={onRetry}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Layout Mode: Grid */}
-              {layoutMode === "grid" && (
-                <div className={`grid gap-4 ${gridCols}`}>
-                  {assistantMsgs.map((msg) => (
-                    <div key={msg.id} className="flex flex-col min-w-0">
-                      <ModelResponseCard
-                        msg={msg}
-                        info={models.find((m) => m.id === msg.model_id)}
-                        turnId={turn.id}
-                        isWinner={turn.selected_response_id === msg.id}
-                        assistantMsgsCount={assistantMsgs.length}
-                        isCopied={copiedId === msg.id}
-                        onCopy={handleCopy}
-                        onSelectWinner={onSelectWinner}
-                        onOpenCitations={onOpenCitations}
-                        onRetry={onRetry}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Layout Mode: Tabs */}
-              {layoutMode === "tabs" && (
-                <div className="space-y-3 min-w-0">
-                  <div className="flex items-center gap-1.5 overflow-x-auto border-b border-white/[0.08] pb-2">
-                    {assistantMsgs.map((m) => {
-                      const info = models.find((mod) => mod.id === m.model_id);
-                      const isActive = (activeTabs[turn.id] ?? assistantMsgs[0]?.id) === m.id;
-                      const isStreaming = m.status === "streaming";
-                      const isWinner = turn.selected_response_id === m.id;
-
-                      return (
+                      <div className="max-w-2xl rounded-2xl border border-white/[0.1] bg-[#181818] px-4 py-3 text-xs sm:text-sm leading-relaxed text-[#F4F4F5] shadow-sm break-words">
+                        <p className="whitespace-pre-wrap">{userMsg.content}</p>
+                      </div>
+                      {userMsg.citations && userMsg.citations.length > 0 && (
                         <button
-                          key={m.id}
-                          onClick={() => setActiveTabs((prev) => ({ ...prev, [turn.id]: m.id }))}
-                          className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition duration-150 ${
-                            isActive
-                              ? "bg-white/[0.1] text-[#F4F4F5] border border-white/[0.16]"
-                              : "bg-[#181818] text-[#71717A] border border-transparent hover:text-[#A1A1AA]"
+                          onClick={() => onOpenCitations(userMsg.citations)}
+                          className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#121212] px-3 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#F4F4F5] transition duration-150"
+                        >
+                          <BookOpen className="h-3 w-3 text-[#71717A]" />
+                          <span>{userMsg.citations.length} Sources attached</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Layout Mode: Columns */}
+                  {layoutMode === "columns" && (
+                    <div
+                      className={`flex flex-row items-stretch gap-3 sm:gap-4 overflow-x-auto pb-3 pt-1 snap-x snap-mandatory scroll-smooth ${
+                        assistantMsgs.length === 1 ? "justify-center" : ""
+                      }`}
+                    >
+                      {assistantMsgs.map((msg) => (
+                        <div
+                          key={msg.id}
+                          className={`flex flex-col shrink-0 min-w-0 snap-center ${
+                            assistantMsgs.length === 1
+                              ? "w-full max-w-4xl"
+                              : assistantMsgs.length === 2
+                                ? "w-[88vw] sm:w-auto sm:flex-1 sm:min-w-[340px]"
+                                : "w-[88vw] sm:w-auto sm:flex-1 sm:min-w-[340px] sm:max-w-[560px]"
                           }`}
                         >
-                          <ModelIcon modelId={m.model_id} className="h-3.5 w-3.5 shrink-0 rounded-sm" />
-                          <span className="truncate max-w-[180px]">
-                            {info?.name ?? getModelDisplayName(m.model_id || "", models)}
-                          </span>
-                          {isWinner && <Crown className="h-3 w-3 text-amber-400" />}
-                          {isStreaming && <Loader2 className="h-3 w-3 animate-spin text-[#71717A]" />}
-                        </button>
-                      );
-                    })}
-                  </div>
+                          <ModelResponseCard
+                            msg={msg}
+                            info={models.find((m) => m.id === msg.model_id)}
+                            turnId={turn.id}
+                            isWinner={turn.selected_response_id === msg.id}
+                            isFastest={fastestMsg?.id === msg.id}
+                            assistantMsgsCount={assistantMsgs.length}
+                            isCopied={copiedId === msg.id}
+                            onCopy={handleCopy}
+                            onSelectWinner={onSelectWinner}
+                            onOpenCitations={onOpenCitations}
+                            onRetry={onRetry}
+                            onExpand={(m, tId) => setExpandedCard({ msg: m, turnId: tId })}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
-                  {(() => {
-                    const activeMsgId = activeTabs[turn.id] ?? assistantMsgs[0]?.id;
-                    const activeMsg = assistantMsgs.find((m) => m.id === activeMsgId) ?? assistantMsgs[0];
-                    if (!activeMsg) return null;
-                    return (
-                      <div className="w-full max-w-4xl min-w-0">
-                        <ModelResponseCard
-                          msg={activeMsg}
-                          info={models.find((m) => m.id === activeMsg.model_id)}
-                          turnId={turn.id}
-                          isWinner={turn.selected_response_id === activeMsg.id}
-                          assistantMsgsCount={assistantMsgs.length}
-                          isCopied={copiedId === activeMsg.id}
-                          onCopy={handleCopy}
-                          onSelectWinner={onSelectWinner}
-                          onOpenCitations={onOpenCitations}
-                          onRetry={onRetry}
-                        />
+                  {/* Layout Mode: Grid */}
+                  {layoutMode === "grid" && (
+                    <div className={`grid items-stretch gap-4 ${gridCols}`}>
+                      {assistantMsgs.map((msg) => (
+                        <div key={msg.id} className="flex flex-col min-w-0 h-full">
+                          <ModelResponseCard
+                            msg={msg}
+                            info={models.find((m) => m.id === msg.model_id)}
+                            turnId={turn.id}
+                            isWinner={turn.selected_response_id === msg.id}
+                            isFastest={fastestMsg?.id === msg.id}
+                            assistantMsgsCount={assistantMsgs.length}
+                            isCopied={copiedId === msg.id}
+                            onCopy={handleCopy}
+                            onSelectWinner={onSelectWinner}
+                            onOpenCitations={onOpenCitations}
+                            onRetry={onRetry}
+                            onExpand={(m, tId) => setExpandedCard({ msg: m, turnId: tId })}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Layout Mode: Tabs */}
+                  {layoutMode === "tabs" && (
+                    <div className="space-y-3 min-w-0 max-w-4xl mx-auto w-full">
+                      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-white/[0.08] pb-2">
+                        {assistantMsgs.map((m) => {
+                          const info = models.find((mod) => mod.id === m.model_id);
+                          const isActive = (activeTabs[turn.id] ?? assistantMsgs[0]?.id) === m.id;
+                          const isStreaming = m.status === "streaming";
+                          const isWinner = turn.selected_response_id === m.id;
+
+                          return (
+                            <button
+                              key={m.id}
+                              onClick={() => setActiveTabs((prev) => ({ ...prev, [turn.id]: m.id }))}
+                              className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition duration-150 ${
+                                isActive
+                                  ? "bg-white/[0.1] text-[#F4F4F5] border border-white/[0.16]"
+                                  : "bg-[#181818] text-[#71717A] border border-transparent hover:text-[#A1A1AA]"
+                              }`}
+                            >
+                              <ModelIcon modelId={m.model_id} className="h-3.5 w-3.5 shrink-0 rounded-sm" />
+                              <span className="truncate max-w-[180px]">
+                                {info?.name ?? getModelDisplayName(m.model_id || "", models)}
+                              </span>
+                              {isWinner && <Crown className="h-3 w-3 text-amber-400" />}
+                              {isStreaming && <Loader2 className="h-3 w-3 animate-spin text-[#71717A]" />}
+                            </button>
+                          );
+                        })}
                       </div>
-                    );
-                  })()}
+
+                      {(() => {
+                        const activeMsgId = activeTabs[turn.id] ?? assistantMsgs[0]?.id;
+                        const activeMsg = assistantMsgs.find((m) => m.id === activeMsgId) ?? assistantMsgs[0];
+                        if (!activeMsg) return null;
+                        return (
+                          <div className="w-full max-w-4xl min-w-0">
+                            <ModelResponseCard
+                              msg={activeMsg}
+                              info={models.find((m) => m.id === activeMsg.model_id)}
+                              turnId={turn.id}
+                              isWinner={turn.selected_response_id === activeMsg.id}
+                              isFastest={fastestMsg?.id === activeMsg.id}
+                              assistantMsgsCount={assistantMsgs.length}
+                              isCopied={copiedId === activeMsg.id}
+                              onCopy={handleCopy}
+                              onSelectWinner={onSelectWinner}
+                              onOpenCitations={onOpenCitations}
+                              onRetry={onRetry}
+                              onExpand={(m, tId) => setExpandedCard({ msg: m, turnId: tId })}
+                            />
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+            <div ref={bottomSentinelRef} className="h-px w-full" aria-hidden="true" />
+          </div>
+        </div>
+
+        {/* Floating Jump to Bottom button */}
+        {showJumpToBottom && (
+          <button
+            type="button"
+            onClick={handleJumpToBottom}
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-[#181818]/95 px-3.5 py-1.5 text-xs font-medium text-[#F4F4F5] shadow-lg backdrop-blur-md hover:bg-[#222222] transition duration-150"
+          >
+            <ArrowDown className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Jump to latest</span>
+          </button>
+        )}
+
+        {/* Expanded Card Read Modal */}
+        {expandedCard && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            onClick={() => setExpandedCard(null)}
+          >
+            <div
+              className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#121212] shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#181818] px-5 py-3.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ModelIcon modelId={expandedCard.msg.model_id} className="h-5 w-5 shrink-0 rounded-sm" />
+                  <span className="truncate text-sm font-semibold text-[#F4F4F5]">
+                    {models.find((m) => m.id === expandedCard.msg.model_id)?.name ??
+                      getModelDisplayName(expandedCard.msg.model_id || "")}
+                  </span>
                 </div>
-              )}
-            </section>
-          );
-        })}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(expandedCard.msg.id, expandedCard.msg.content)}
+                    className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-xs text-[#A1A1AA] hover:text-[#F4F4F5] transition"
+                  >
+                    {copiedId === expandedCard.msg.id ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copiedId === expandedCard.msg.id ? "Copied" : "Copy"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedCard(null)}
+                    className="rounded-lg p-1.5 text-[#71717A] hover:bg-white/[0.08] hover:text-[#F4F4F5] transition"
+                    title="Close expanded view"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 overflow-y-auto px-6 py-5 text-sm leading-relaxed text-[#F4F4F5]">
+                <MarkdownContent
+                  content={splitThinkingContent(expandedCard.msg.content).answer || expandedCard.msg.content}
+                  citations={expandedCard.msg.citations}
+                  onOpenCitations={onOpenCitations}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -674,17 +810,141 @@ export function CompareGrid({
   );
 }
 
+function splitThinkingContent(raw: string): {
+  thinking: string;
+  answer: string;
+  isThinkingInProgress: boolean;
+} {
+  if (!raw) return { thinking: "", answer: "", isThinkingInProgress: false };
+
+  const thoughtBlocks: string[] = [];
+  let isThinkingInProgress = false;
+
+  // Extract complete <thought>...</thought> or <think>...</think> blocks
+  let remaining = raw.replace(/<(thought|think)>([\s\S]*?)<\/\1>/gi, (_m, _tag, inner: string) => {
+    const trimmed = inner.trim();
+    if (trimmed) thoughtBlocks.push(trimmed);
+    return "";
+  });
+
+  // Handle unclosed <thought> or <think> while streaming
+  const openMatch = remaining.match(/<(thought|think)>([\s\S]*)$/i);
+  if (openMatch) {
+    isThinkingInProgress = true;
+    const trimmed = openMatch[2].trim();
+    if (trimmed) thoughtBlocks.push(trimmed);
+    remaining = remaining.slice(0, openMatch.index);
+  }
+
+  return {
+    thinking: thoughtBlocks.join("\n\n"),
+    answer: remaining.trim(),
+    isThinkingInProgress,
+  };
+}
+
+function CodeBlock({ language, codeText }: { language: string; codeText: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyCode = async () => {
+    await navigator.clipboard.writeText(codeText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className="my-3 overflow-hidden rounded-lg border border-white/[0.1] bg-[#101010]">
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#181818] px-3 py-1.5 text-[11px] text-[#A1A1AA]">
+        <span className="font-mono uppercase tracking-wider text-[10px] text-[#71717A]">
+          {language || "code"}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopyCode}
+          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-[#A1A1AA] hover:bg-white/[0.08] hover:text-[#F4F4F5] transition"
+        >
+          {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+          <span>{copied ? "Copied" : "Copy"}</span>
+        </button>
+      </div>
+      <pre className="!m-0 !border-0 !rounded-none !bg-transparent overflow-x-auto p-3 text-xs leading-relaxed text-[#E4E4E7]">
+        <code>{codeText}</code>
+      </pre>
+    </div>
+  );
+}
+
+const MarkdownContent = memo(function MarkdownContent({
+  content,
+  citations,
+  onOpenCitations,
+}: {
+  content: string;
+  citations?: Citation[];
+  onOpenCitations?: (citations: Citation[], activeId?: number) => void;
+}) {
+  const processedContent = useMemo(() => {
+    if (!citations || citations.length === 0) return content;
+    return content.replace(/\[(\d+)\](?!\()/g, "[[$1]](#cite-$1)");
+  }, [content, citations]);
+
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        pre({ children }) {
+          const child = React.Children.toArray(children)[0] as React.ReactElement<{
+            className?: string;
+            children?: React.ReactNode;
+          }> | null;
+          if (child && typeof child === "object" && "props" in child) {
+            const className = child.props?.className || "";
+            const match = /language-([^\s]+)/.exec(className);
+            const rawCode = String(child.props?.children ?? "").replace(/\n$/, "");
+            return <CodeBlock language={match?.[1] || ""} codeText={rawCode} />;
+          }
+          return <pre>{children}</pre>;
+        },
+        a({ href, children }) {
+          if (href && href.startsWith("#cite-") && citations && onOpenCitations) {
+            const citeNum = Number.parseInt(href.replace("#cite-", ""), 10);
+            return (
+              <button
+                type="button"
+                onClick={() => onOpenCitations(citations, Number.isNaN(citeNum) ? undefined : citeNum)}
+                className="mx-0.5 inline-flex items-center rounded bg-indigo-500/20 px-1.5 py-0.5 text-[11px] font-mono font-medium text-indigo-300 hover:bg-indigo-500/35 hover:text-indigo-200 transition"
+                title={`View source [${citeNum}]`}
+              >
+                {children}
+              </button>
+            );
+          }
+          return (
+            <a href={href} target="_blank" rel="noopener noreferrer" className="text-indigo-400 underline hover:text-indigo-300">
+              {children}
+            </a>
+          );
+        },
+      }}
+    >
+      {processedContent}
+    </ReactMarkdown>
+  );
+});
+
 interface ModelResponseCardProps {
   msg: Message;
   info?: ModelInfo;
   turnId: string;
   isWinner: boolean;
+  isFastest?: boolean;
   assistantMsgsCount: number;
   isCopied: boolean;
   onCopy: (id: string, text: string) => void;
   onSelectWinner: (turnId: string, messageId: string) => void;
   onOpenCitations: (citations: Citation[], activeId?: number) => void;
   onRetry?: (turnId: string, messageId: string, modelId: string) => void;
+  onExpand?: (msg: Message, turnId: string) => void;
 }
 
 const ModelResponseCard = memo(function ModelResponseCard({
@@ -692,17 +952,35 @@ const ModelResponseCard = memo(function ModelResponseCard({
   info,
   turnId,
   isWinner,
+  isFastest = false,
   assistantMsgsCount,
   isCopied,
   onCopy,
   onSelectWinner,
   onOpenCitations,
   onRetry,
+  onExpand,
 }: ModelResponseCardProps) {
   const isStreaming = msg.status === "streaming";
   const isError = msg.status === "error";
+  const [showThinking, setShowThinking] = useState(false);
+  const cardScrollRef = useRef<HTMLDivElement | null>(null);
+  const isCardNearBottomRef = useRef(true);
+
+  const handleCardScroll = useCallback(() => {
+    const el = cardScrollRef.current;
+    if (!el) return;
+    isCardNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  }, []);
+
+  useEffect(() => {
+    if (isStreaming && isCardNearBottomRef.current && cardScrollRef.current) {
+      cardScrollRef.current.scrollTop = cardScrollRef.current.scrollHeight;
+    }
+  }, [msg.content, isStreaming]);
 
   const displayName = info?.name ?? getModelDisplayName(msg.model_id || "");
+  const { thinking, answer, isThinkingInProgress } = splitThinkingContent(msg.content);
 
   return (
     <article
@@ -748,12 +1026,22 @@ const ModelResponseCard = memo(function ModelResponseCard({
             </button>
           )}
 
-          {/* Action buttons (Copy, Select Winner) - reveal on hover */}
-          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+          {/* Action buttons (Copy, Expand, Select Winner) - visible on mobile, hover-reveal on desktop */}
+          <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-150">
             {msg.status === "completed" && (
               <>
+                {onExpand && (
+                  <button
+                    type="button"
+                    onClick={() => onExpand(msg, turnId)}
+                    className="rounded p-1 text-[#71717A] hover:bg-white/[0.06] hover:text-[#F4F4F5] transition duration-150"
+                    title="Expand response"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 <button
-                  onClick={() => onCopy(msg.id, msg.content)}
+                  onClick={() => onCopy(msg.id, answer || msg.content)}
                   className="rounded p-1 text-[#71717A] hover:bg-white/[0.06] hover:text-[#F4F4F5] transition duration-150"
                   title="Copy response"
                 >
@@ -783,7 +1071,11 @@ const ModelResponseCard = memo(function ModelResponseCard({
         </div>
       </header>
 
-      <div className="flex-1 min-w-0 min-h-[140px] max-h-[50vh] sm:max-h-[60vh] overflow-y-auto overflow-x-hidden px-4 py-3 text-xs sm:text-sm leading-relaxed text-[#F4F4F5]">
+      <div
+        ref={cardScrollRef}
+        onScroll={handleCardScroll}
+        className="flex-1 min-w-0 min-h-[140px] max-h-[50vh] sm:max-h-[60vh] overflow-y-auto overflow-x-hidden px-4 py-3 text-xs sm:text-sm leading-relaxed text-[#F4F4F5]"
+      >
         {isError ? (
           <div className="flex flex-col gap-2 rounded-lg bg-red-950/20 p-3 text-xs text-red-300 border border-red-500/20">
             <div className="flex items-start gap-2">
@@ -831,10 +1123,44 @@ const ModelResponseCard = memo(function ModelResponseCard({
             </div>
           </div>
         ) : msg.content ? (
-          <div className="markdown-body min-w-0 break-words [word-break:break-word]">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
-            {isStreaming && (
-              <span className="inline-block h-3.5 w-1.5 translate-y-0.5 bg-white/70 animate-pulse ml-0.5 rounded-sm" />
+          <div className="min-w-0 space-y-2.5">
+            {thinking && (
+              <div className="rounded-lg border border-white/[0.08] bg-white/[0.02]">
+                <button
+                  type="button"
+                  onClick={() => setShowThinking((prev) => !prev)}
+                  className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition duration-150"
+                >
+                  <ChevronRight
+                    className={`h-3 w-3 shrink-0 transition-transform duration-150 ${showThinking ? "rotate-90" : ""}`}
+                  />
+                  <span>{isStreaming && isThinkingInProgress ? "Thinking..." : "Thought process"}</span>
+                </button>
+                {showThinking && (
+                  <div className="border-t border-white/[0.06] px-2.5 py-2 text-[11px] leading-relaxed text-[#A1A1AA] whitespace-pre-wrap break-words">
+                    {thinking}
+                  </div>
+                )}
+              </div>
+            )}
+            {answer ? (
+              <div className="markdown-body min-w-0 break-words [word-break:break-word]">
+                <MarkdownContent
+                  content={answer}
+                  citations={msg.citations}
+                  onOpenCitations={onOpenCitations}
+                />
+                {isStreaming && (
+                  <span className="inline-block h-3.5 w-1.5 translate-y-0.5 bg-white/70 animate-pulse ml-0.5 rounded-sm" />
+                )}
+              </div>
+            ) : (
+              isStreaming && (
+                <div className="flex items-center gap-2 text-xs font-mono text-[#71717A]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-white/40 animate-pulse" />
+                  <span>Reasoning...</span>
+                </div>
+              )
             )}
           </div>
         ) : (
@@ -843,11 +1169,20 @@ const ModelResponseCard = memo(function ModelResponseCard({
       </div>
 
       {msg.status === "completed" && (
-        <footer className="mt-auto flex items-center justify-between border-t border-white/[0.06] bg-[#101010] px-3.5 py-2 text-[10px] text-[#71717A]">
-          <div className="flex items-center gap-2 font-mono">
+        <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#101010] px-3.5 py-2 text-[10px] text-[#71717A]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono">
+            {isFastest && assistantMsgsCount > 1 && (
+              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-300">
+                <Zap className="h-2.5 w-2.5" />
+                Fastest
+              </span>
+            )}
             <span>{displayName.split(" ")[0]}</span>
             {msg.total_ms !== null && <span>&bull; {(msg.total_ms / 1000).toFixed(2)}s</span>}
             {msg.ttft_ms !== null && <span>&bull; {msg.ttft_ms}ms TTFT</span>}
+            {msg.output_tokens > 0 && msg.total_ms !== null && msg.total_ms > 0 && (
+              <span>&bull; {Math.round(msg.output_tokens / (msg.total_ms / 1000))} tok/s</span>
+            )}
             {(msg.input_tokens > 0 || msg.output_tokens > 0) && (
               <span>&bull; {msg.input_tokens + msg.output_tokens} toks</span>
             )}
@@ -857,7 +1192,7 @@ const ModelResponseCard = memo(function ModelResponseCard({
             <button
               type="button"
               onClick={() => onRetry(turnId, msg.id, msg.model_id || "")}
-              className="opacity-0 group-hover:opacity-100 flex items-center gap-1 rounded p-1 text-[#71717A] hover:text-[#F4F4F5] transition-all duration-150"
+              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 flex items-center gap-1 rounded p-1 text-[#71717A] hover:text-[#F4F4F5] transition-all duration-150"
               title="Retry this model"
             >
               <RotateCcw className="h-3 w-3" />

@@ -1,4 +1,6 @@
+from collections import Counter, OrderedDict
 from dataclasses import dataclass
+import math
 import re
 from typing import Any
 
@@ -7,6 +9,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.rag import Document, DocumentChunk
 from app.services.rag.embeddings import cosine_similarity, generate_embeddings
+
+_TOKEN_PATTERN = re.compile(r"\w+")
+_CHUNK_TOKEN_CACHE: OrderedDict[str, tuple[int, Counter[str]]] = OrderedDict()
+_MAX_CHUNK_TOKEN_CACHE = 5000
+
+
+def _tokenize_cached(chunk_id: str, text: str) -> tuple[int, Counter[str]]:
+    """Return (token_count, term_frequencies) for a chunk, using an LRU cache."""
+    cached = _CHUNK_TOKEN_CACHE.get(chunk_id)
+    if cached is not None:
+        _CHUNK_TOKEN_CACHE.move_to_end(chunk_id)
+        return cached
+
+    tokens = _TOKEN_PATTERN.findall(text.lower())
+    entry = (len(tokens), Counter(tokens))
+    _CHUNK_TOKEN_CACHE[chunk_id] = entry
+    if len(_CHUNK_TOKEN_CACHE) > _MAX_CHUNK_TOKEN_CACHE:
+        _CHUNK_TOKEN_CACHE.popitem(last=False)
+    return entry
 
 
 @dataclass
@@ -52,20 +73,52 @@ async def hybrid_retrieve(
     # Generate query embedding
     query_vectors = await generate_embeddings([query], credentials)
     query_vector = query_vectors[0] if query_vectors else []
-    query_tokens = set(re.findall(r"\w+", query.lower()))
+    query_tokens = _TOKEN_PATTERN.findall(query.lower())
+    unique_query_tokens = set(query_tokens)
 
-    # Score chunks with dense vector and sparse keyword matching
-    scored_items: list[tuple[DocumentChunk, str, float, float]] = []
+    # Precompute tokenized chunks and corpus statistics for BM25
+    tokenized_chunks: list[tuple[DocumentChunk, str, int, Counter[str]]] = []
+    doc_freq: Counter[str] = Counter()
+    total_tokens = 0
+
     for chunk, filename in rows:
+        doc_len, tf = _tokenize_cached(chunk.id, chunk.content)
+        total_tokens += doc_len
+        for qt in unique_query_tokens:
+            if qt in tf:
+                doc_freq[qt] += 1
+        tokenized_chunks.append((chunk, filename, doc_len, tf))
+
+    num_docs = len(tokenized_chunks)
+    avg_dl = (total_tokens / num_docs) if num_docs > 0 else 1.0
+    k1 = 1.5
+    b = 0.75
+
+    # Score chunks with dense vector similarity and BM25
+    scored_items: list[tuple[DocumentChunk, str, float, float]] = []
+    for chunk, filename, doc_len, tf in tokenized_chunks:
         # 1. Dense vector score
         dense_score = cosine_similarity(query_vector, chunk.embedding) if query_vector else 0.0
 
-        # 2. Sparse keyword score
-        chunk_tokens = set(re.findall(r"\w+", chunk.content.lower()))
-        overlap = len(query_tokens.intersection(chunk_tokens))
-        sparse_score = overlap / max(1, len(query_tokens))
+        # 2. BM25 sparse score
+        bm25_score = 0.0
+        for qt in unique_query_tokens:
+            freq = tf.get(qt, 0)
+            if freq == 0:
+                continue
+            df = doc_freq[qt]
+            idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+            denom = freq + k1 * (1.0 - b + b * (doc_len / max(1.0, avg_dl)))
+            bm25_score += idf * ((freq * (k1 + 1.0)) / max(1e-9, denom))
 
-        scored_items.append((chunk, filename, dense_score, sparse_score))
+        # Skip chunks that have zero keyword match and non-positive dense similarity
+        if bm25_score <= 0.0 and dense_score <= 0.05:
+            continue
+
+        scored_items.append((chunk, filename, dense_score, bm25_score))
+
+    if not scored_items:
+        return []
 
     # Reciprocal Rank Fusion (RRF with k=60)
     dense_ranked = sorted(scored_items, key=lambda x: x[2], reverse=True)

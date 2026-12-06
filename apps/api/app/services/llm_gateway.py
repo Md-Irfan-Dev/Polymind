@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 import json
@@ -22,8 +23,8 @@ ESTIMATED_COST_PER_1M_TOKENS: dict[str, tuple[float, float]] = {
     # model_prefix: (input_cost_per_1M, output_cost_per_1M)
     "gemini/gemini-flash-lite-latest": (0.0375, 0.15),
     "gemini/gemini-3.5-flash-lite": (0.0375, 0.15),
-    "gemini/gemini-3.5-flash": (0.075, 0.30),
     "gemini/gemini-2.5-flash": (0.075, 0.30),
+    "gemini/gemini-2.5-flash-lite": (0.0375, 0.15),
     "gemini/gemini-2.5-pro": (1.25, 5.00),
     "groq/": (0.0, 0.0),
     "openrouter/": (0.0, 0.0),
@@ -159,6 +160,36 @@ def get_shared_client() -> httpx.AsyncClient:
     return _shared_client
 
 
+def _normalize_messages_for_model(
+    provider: str,
+    clean_name: str,
+    messages: list[dict[str, str]],
+) -> list[dict[str, str]]:
+    """Fold system instructions into the first user turn for Gemma models."""
+    if "gemma" not in clean_name.lower():
+        return messages
+
+    system_parts = [m["content"].strip() for m in messages if m.get("role") == "system" and m.get("content", "").strip()]
+    if not system_parts:
+        return messages
+
+    system_block = "\n\n".join(system_parts)
+    normalized: list[dict[str, str]] = []
+    merged = False
+    for msg in messages:
+        if msg.get("role") == "system":
+            continue
+        if not merged and msg.get("role") == "user":
+            normalized.append({"role": "user", "content": f"Instructions:\n{system_block}\n\n{msg.get('content', '')}"})
+            merged = True
+        else:
+            normalized.append(msg)
+
+    if not merged:
+        normalized.insert(0, {"role": "user", "content": f"Instructions:\n{system_block}"})
+    return normalized
+
+
 async def _stream_openai_compatible(
     model_id: str,
     provider: str,
@@ -182,9 +213,11 @@ async def _stream_openai_compatible(
         headers["HTTP-Referer"] = "https://polymind.ai"
         headers["X-Title"] = "PolyMind"
 
+    effective_messages = _normalize_messages_for_model(provider, clean_name, messages)
+
     payload: dict[str, Any] = {
         "model": clean_name if provider != "openrouter" else f"{clean_name}",
-        "messages": messages,
+        "messages": effective_messages,
         "temperature": temperature,
         "stream": True,
         "stream_options": {"include_usage": True},
@@ -193,7 +226,15 @@ async def _stream_openai_compatible(
         payload["max_tokens"] = max_tokens
 
     client = get_shared_client()
-    async with client.stream("POST", url, headers=headers, json=payload) as response:
+    max_attempts = 2 if (provider == "openrouter" and ":free" in model_id) else 1
+
+    for attempt in range(max_attempts):
+        async with client.stream("POST", url, headers=headers, json=payload) as response:
+            if response.status_code == 429 and attempt < max_attempts - 1:
+                await response.aread()
+                await asyncio.sleep(1.5)
+                continue
+
             if response.status_code != 200:
                 err_bytes = await response.aread()
                 err_msg = err_bytes.decode(errors="replace")
@@ -250,6 +291,7 @@ async def _stream_openai_compatible(
                 ttft_ms=ttft_ms,
                 total_ms=total_ms,
             )
+            return
 
 
 async def _stream_anthropic(

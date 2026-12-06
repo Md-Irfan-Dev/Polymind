@@ -1,3 +1,4 @@
+from collections import OrderedDict
 import hashlib
 import math
 import re
@@ -6,7 +7,7 @@ from typing import Any
 import httpx
 
 _rag_client: httpx.AsyncClient | None = None
-_embedding_cache: dict[str, list[float]] = {}
+_embedding_cache: OrderedDict[str, list[float]] = OrderedDict()
 MAX_CACHE_SIZE = 1000
 
 
@@ -35,6 +36,7 @@ async def generate_embeddings(
     for i, t in enumerate(texts):
         key = hashlib.md5(t.encode("utf-8")).hexdigest()
         if key in _embedding_cache:
+            _embedding_cache.move_to_end(key)
             results[i] = _embedding_cache[key]
         else:
             uncached_indices.append(i)
@@ -67,12 +69,14 @@ async def generate_embeddings(
     if generated_vectors is None or len(generated_vectors) != len(uncached_texts):
         generated_vectors = [_local_text_vector(t) for t in uncached_texts]
 
-    # Populate cache and merge into results
+    # Populate cache with LRU eviction and merge into results
     for idx, vec in zip(uncached_indices, generated_vectors):
         results[idx] = vec
         key = hashlib.md5(texts[idx].encode("utf-8")).hexdigest()
-        if len(_embedding_cache) < MAX_CACHE_SIZE:
-            _embedding_cache[key] = vec
+        _embedding_cache[key] = vec
+        _embedding_cache.move_to_end(key)
+        if len(_embedding_cache) > MAX_CACHE_SIZE:
+            _embedding_cache.popitem(last=False)
 
     return [r for r in results if r is not None]
 
