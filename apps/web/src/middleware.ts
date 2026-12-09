@@ -11,6 +11,11 @@ const isPublicRoute = createRouteMatcher([
   "/logo-icon.png",
   "/logo.png",
   "/icon.png",
+  "/models(.*)",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/manifest.webmanifest",
+  "/opengraph-image(.*)",
 ]);
 
 // Clerk requires both Publishable Key AND Secret Key to run middleware safely

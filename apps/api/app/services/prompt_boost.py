@@ -16,9 +16,10 @@ async def boost_prompt(
     raw_prompt: str,
     preferred_model_id: str | None = None,
     goal: str = "general",
+    user_id: str = "local-user",
 ) -> tuple[str, str]:
     """Enhance a user's prompt using the preferred or first configured LLM."""
-    creds = await resolve_provider_credentials(db)
+    creds = await resolve_provider_credentials(db, user_id=user_id)
     target_model = preferred_model_id
 
     if not target_model:

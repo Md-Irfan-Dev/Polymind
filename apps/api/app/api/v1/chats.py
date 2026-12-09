@@ -7,6 +7,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from app.core.auth import get_current_user_id
 from app.core.database import get_db
 from app.models.chat import Conversation, Message, Project, Turn, utc_now
+from app.models.rag import KnowledgeBase
 from app.schemas.chat import (
     ChatStreamRequest,
     ConversationCreate,
@@ -34,7 +35,7 @@ async def list_conversations(
 ) -> list[ConversationSummary]:
     stmt = (
         select(Conversation)
-        .where((Conversation.user_id == user_id) | (Conversation.user_id == "local-user"))
+        .where(Conversation.user_id == user_id)
         .order_by(Conversation.updated_at.desc())
     )
     rows = (await db.execute(stmt)).scalars().all()
@@ -52,7 +53,7 @@ async def create_conversation(
 
     if payload.project_id:
         project = await db.get(Project, payload.project_id)
-        if not project:
+        if not project or project.user_id != user_id:
             raise HTTPException(status_code=404, detail="Project not found")
         if not system_prompt:
             system_prompt = project.system_prompt
@@ -93,7 +94,7 @@ async def get_conversation(
         .options(joinedload(Conversation.turns).joinedload(Turn.messages))
     )
     conv = (await db.execute(stmt)).unique().scalar_one_or_none()
-    if not conv or (conv.user_id != user_id and conv.user_id != "local-user"):
+    if not conv or conv.user_id != user_id:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return conv
 
@@ -106,7 +107,7 @@ async def update_conversation(
     db: AsyncSession = Depends(get_db),
 ) -> ConversationSummary:
     conv = await db.get(Conversation, conversation_id)
-    if not conv or (conv.user_id != user_id and conv.user_id != "local-user"):
+    if not conv or conv.user_id != user_id:
         raise HTTPException(status_code=404, detail="Conversation not found")
     if payload.title is not None:
         conv.title = payload.title
@@ -127,7 +128,7 @@ async def delete_conversation(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     conv = await db.get(Conversation, conversation_id)
-    if not conv or (conv.user_id != user_id and conv.user_id != "local-user"):
+    if not conv or conv.user_id != user_id:
         raise HTTPException(status_code=404, detail="Conversation not found")
     await db.delete(conv)
     await db.commit()
@@ -137,11 +138,21 @@ async def delete_conversation(
 async def stream_chat(
     conversation_id: str,
     payload: ChatStreamRequest,
+    user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     conv = await db.get(Conversation, conversation_id)
-    if not conv:
+    if not conv or conv.user_id != user_id:
         raise HTTPException(status_code=404, detail="Conversation not found")
+
+    if payload.knowledge_base_ids:
+        kb_stmt = select(KnowledgeBase.id).where(
+            KnowledgeBase.id.in_(payload.knowledge_base_ids),
+            KnowledgeBase.user_id == user_id,
+        )
+        allowed_kb_ids = set((await db.execute(kb_stmt)).scalars().all())
+        if len(allowed_kb_ids) != len(set(payload.knowledge_base_ids)):
+            raise HTTPException(status_code=404, detail="Knowledge base not found")
 
     generator = stream_multi_model_turn(
         db=db,
@@ -169,8 +180,12 @@ async def retry_turn_message(
     conversation_id: str,
     turn_id: str,
     payload: RetryMessageRequest,
+    user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
+    conv = await db.get(Conversation, conversation_id)
+    if not conv or conv.user_id != user_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
     generator = stream_retry_turn_message(
         db=db,
         conversation_id=conversation_id,
@@ -196,8 +211,12 @@ async def select_turn_winner(
     conversation_id: str,
     turn_id: str,
     payload: SelectWinnerRequest,
+    user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> TurnOut:
+    conv = await db.get(Conversation, conversation_id)
+    if not conv or conv.user_id != user_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
     stmt = (
         select(Turn)
         .where(Turn.id == turn_id, Turn.conversation_id == conversation_id)

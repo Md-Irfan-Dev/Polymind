@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import get_current_user_id
 from app.core.database import get_db
 from app.schemas.chat import PromptBoostRequest, PromptBoostResponse
 from app.services.prompt_boost import boost_prompt
@@ -11,6 +12,7 @@ router = APIRouter(tags=["prompt-boost"])
 @router.post("/prompt-boost", response_model=PromptBoostResponse)
 async def enhance_prompt(
     payload: PromptBoostRequest,
+    user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> PromptBoostResponse:
     try:
@@ -19,6 +21,7 @@ async def enhance_prompt(
             raw_prompt=payload.prompt,
             preferred_model_id=payload.model_id,
             goal=payload.goal,
+            user_id=user_id,
         )
         return PromptBoostResponse(
             original=payload.prompt,
@@ -28,4 +31,4 @@ async def enhance_prompt(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=502, detail=f"Prompt boost failed: {exc}") from exc
+        raise HTTPException(status_code=502, detail="Prompt boost upstream request failed") from exc

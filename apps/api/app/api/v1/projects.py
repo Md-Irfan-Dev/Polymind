@@ -17,7 +17,7 @@ async def list_projects(
 ) -> list[ProjectOut]:
     stmt = (
         select(Project)
-        .where((Project.user_id == user_id) | (Project.user_id == "local-user"))
+        .where(Project.user_id == user_id)
         .order_by(Project.created_at.desc())
     )
     rows = (await db.execute(stmt)).scalars().all()
@@ -45,7 +45,7 @@ async def delete_project(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     project = await db.get(Project, project_id)
-    if not project or (project.user_id != user_id and project.user_id != "local-user"):
+    if not project or project.user_id != user_id:
         raise HTTPException(status_code=404, detail="Project not found")
     await db.delete(project)
     await db.commit()

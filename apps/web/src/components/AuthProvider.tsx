@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect } from "react";
 import { ClerkProvider, useAuth, useUser } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { setAuthTokenGetter } from "@/lib/api";
+import { useAppTheme } from "@/components/ThemeProvider";
 
 interface AuthContextType {
   isLoaded: boolean;
@@ -72,6 +73,7 @@ function ClerkStateSync({ children }: { children: React.ReactNode }) {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+  const { theme } = useAppTheme();
 
   if (!publishableKey) {
     // When Clerk is not configured locally, treat local guest as signed in
@@ -94,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <ClerkProvider
       publishableKey={publishableKey}
       appearance={{
-        baseTheme: dark,
+        baseTheme: theme === "light" ? undefined : dark,
         variables: {
           colorPrimary: "#6366f1",
         },
