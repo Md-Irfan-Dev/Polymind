@@ -272,7 +272,7 @@ export function CompareGrid({
         <div
           ref={scrollContainerRef}
           onScroll={handleContainerScroll}
-          className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-7"
+          className="flex-1 overflow-y-auto px-3 py-4 sm:px-8 sm:py-7"
         >
           <div className="mx-auto w-full max-w-[1440px] space-y-8 sm:space-y-10">
             {turns.map((turn) => {
@@ -321,12 +321,12 @@ export function CompareGrid({
                       {assistantMsgs.map((msg) => (
                         <div
                           key={msg.id}
-                          className={`flex flex-col shrink-0 min-w-0 snap-center ${
+                          className={`flex flex-col shrink-0 min-w-0 snap-start ${
                             assistantMsgs.length === 1
                               ? "w-full max-w-4xl"
                               : assistantMsgs.length === 2
-                                ? "w-[88vw] sm:w-auto sm:flex-1 sm:min-w-[340px]"
-                                : "w-[88vw] sm:w-auto sm:flex-1 sm:min-w-[340px] sm:max-w-[560px]"
+                                ? "w-[calc(100vw-1.75rem)] sm:w-auto sm:flex-1 sm:min-w-[340px]"
+                                : "w-[calc(100vw-1.75rem)] sm:w-auto sm:flex-1 sm:min-w-[340px] sm:max-w-[560px]"
                           }`}
                         >
                           <ModelResponseCard
@@ -925,6 +925,13 @@ const MarkdownContent = memo(function MarkdownContent({
             </a>
           );
         },
+        table({ children }) {
+          return (
+            <div className="markdown-table-wrap">
+              <table>{children}</table>
+            </div>
+          );
+        },
       }}
     >
       {processedContent}
@@ -1074,7 +1081,7 @@ const ModelResponseCard = memo(function ModelResponseCard({
       <div
         ref={cardScrollRef}
         onScroll={handleCardScroll}
-        className="flex-1 min-w-0 min-h-[140px] max-h-[50vh] sm:max-h-[60vh] overflow-y-auto overflow-x-hidden px-4 py-3 text-xs sm:text-sm leading-relaxed text-[#F4F4F5]"
+        className="flex-1 min-w-0 min-h-[140px] max-h-[62vh] sm:max-h-[65vh] overflow-y-auto overflow-x-hidden px-3 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm leading-relaxed text-[#F4F4F5]"
       >
         {isError ? (
           <div className="flex flex-col gap-2 rounded-lg bg-red-950/20 p-3 text-xs text-red-300 border border-red-500/20">

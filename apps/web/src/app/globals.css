@@ -65,25 +65,43 @@ body {
   margin-top: 0.65rem;
 }
 
-.markdown-body table {
-  display: block;
+.markdown-table-wrap {
   width: 100%;
   overflow-x: auto;
-  border-collapse: collapse;
+  -webkit-overflow-scrolling: touch;
   margin: 0.85rem 0;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.markdown-body table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  margin: 0;
 }
 
 .markdown-body th,
 .markdown-body td {
   border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 0.45rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   font-size: 0.8125rem;
+  text-align: left;
+  vertical-align: top;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .markdown-body th {
+  white-space: nowrap;
   background: #161616;
   font-weight: 600;
   color: #F4F4F5;
+}
+
+.markdown-body td {
+  min-width: 7.5rem;
+  max-width: 18rem;
 }
 
 .markdown-body img {
@@ -185,6 +203,10 @@ html[data-theme="light"] .markdown-body th {
 html[data-theme="light"] .markdown-body pre,
 html[data-theme="light"] .markdown-body th {
   background: #F1F5F9 !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+html[data-theme="light"] .markdown-table-wrap,
+html[data-theme="light"] .markdown-body td {
   border-color: rgba(15, 23, 42, 0.12) !important;
 }
 html[data-theme="light"] .markdown-body code {
