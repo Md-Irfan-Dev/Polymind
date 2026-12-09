@@ -39,6 +39,13 @@ PROVIDERS: dict[str, ProviderMeta] = {
         signup_hint="Free-tier models at openrouter.ai/keys (starts with sk-or-...)",
         env_attr="openrouter_api_key",
     ),
+    "nvidia": ProviderMeta(
+        id="nvidia",
+        label="NVIDIA NIM",
+        has_free_tier=True,
+        signup_hint="Free credits at build.nvidia.com (starts with nvapi-...)",
+        env_attr="nvidia_api_key",
+    ),
     "ollama": ProviderMeta(
         id="ollama",
         label="Ollama (Local)",
@@ -168,6 +175,14 @@ CURATED_MODELS: list[dict] = [
         "name": "Nemotron 3 Ultra 550B (OpenRouter Free)",
         "provider": "openrouter",
         "description": "NVIDIA 550B MoE frontier reasoning & coding model with 1M context on OpenRouter free tier",
+        "has_free_tier": True,
+        "context_window": 1000000,
+    },
+    {
+        "id": "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+        "name": "Nemotron 3 Ultra 550B (NVIDIA NIM)",
+        "provider": "nvidia",
+        "description": "NVIDIA 550B MoE frontier reasoning & coding model via direct NVIDIA NIM portal key",
         "has_free_tier": True,
         "context_window": 1000000,
     },

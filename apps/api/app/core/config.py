@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
     openrouter_api_key: str = ""
+    nvidia_api_key: str = ""
     deepseek_api_key: str = ""
     xai_api_key: str = ""
     ollama_base_url: str = "http://localhost:11434"
