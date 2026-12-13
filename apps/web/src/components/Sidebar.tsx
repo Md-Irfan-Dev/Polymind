@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, ChevronDown, Loader2, Lock, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Loader2, Lock, MessageSquarePlus, Pencil, Trash2, X } from "lucide-react";
 import type { ConversationSummary } from "@/lib/types";
 import { useAppAuth } from "@/components/AuthProvider";
 import { type SettingsTab, UserAccountNav } from "@/components/UserAccountNav";
@@ -171,21 +171,14 @@ export function Sidebar({
             </button>
           </div>
 
-          <div className="px-3 pb-3">
+          <div className="p-3">
             <button
               onClick={handleNewChat}
               disabled={!isLoaded}
-              className="group flex w-full items-center justify-between rounded-xl border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-[13px] font-medium text-[#F4F4F5] shadow-sm transition-all duration-150 hover:border-indigo-500/40 hover:bg-indigo-500/10 active:scale-[0.99] disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#0A0A0A] transition duration-150 hover:bg-[#E4E4E7] disabled:opacity-50"
             >
-              <span className="flex items-center gap-2.5">
-                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#6366F1] text-white shadow-sm">
-                  <Plus className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-90" />
-                </span>
-                <span>New chat</span>
-              </span>
-              <kbd className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#71717A] transition-colors group-hover:text-[#A1A1AA]">
-                Alt N
-              </kbd>
+              <MessageSquarePlus className="h-4 w-4" />
+              <span>New Chat</span>
             </button>
           </div>
 
