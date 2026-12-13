@@ -64,7 +64,15 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ provider, api_key, base_url: base_url || null }),
     }),
-  listChats: () => request<ConversationSummary[]>("/chats"),
+  listChats: (params?: { scope?: "recent" | "older"; cutoff?: string; offset?: number; limit?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.scope) query.set("scope", params.scope);
+    if (params?.cutoff) query.set("cutoff", params.cutoff);
+    if (params?.offset !== undefined) query.set("offset", String(params.offset));
+    if (params?.limit !== undefined) query.set("limit", String(params.limit));
+    const qs = query.toString();
+    return request<ConversationSummary[]>(`/chats${qs ? `?${qs}` : ""}`);
+  },
   createChat: (body?: { title?: string; active_models?: string[]; system_prompt?: string }) =>
     request<ConversationDetail>("/chats", {
       method: "POST",

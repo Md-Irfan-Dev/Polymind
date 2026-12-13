@@ -43,19 +43,19 @@ export function UserAccountNav({ configuredCount, onOpenSettings }: UserAccountN
 
 function GuestAccountNav({ configuredCount, onOpenSettings }: UserAccountNavProps) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#181818] px-3 py-2 text-xs text-[#A1A1AA]">
-      <div className="flex items-center gap-2 min-w-0">
+    <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-[#A1A1AA]">
+      <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[#A1A1AA]">
           <User className="h-3.5 w-3.5" />
         </div>
         <div className="min-w-0">
-          <p className="truncate text-xs font-medium text-[#F4F4F5]">Guest Mode</p>
+          <p className="truncate text-[13px] font-medium text-[#F4F4F5]">Guest Mode</p>
           <Link
             href="/sign-in"
-            className="inline-flex items-center gap-1 text-[10px] font-medium text-[#818CF8] hover:underline"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#818CF8] hover:underline"
           >
             <LogIn className="h-2.5 w-2.5" />
-            Sign In
+            Sign in
           </Link>
         </div>
       </div>
@@ -64,7 +64,7 @@ function GuestAccountNav({ configuredCount, onOpenSettings }: UserAccountNavProp
         type="button"
         onClick={() => onOpenSettings("appearance")}
         title={`Settings (${configuredCount} providers ready)`}
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition hover:bg-white/[0.08] hover:text-[#F4F4F5]"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#71717A] transition hover:bg-white/[0.06] hover:text-[#F4F4F5]"
       >
         <Settings className="h-4 w-4" />
       </button>
@@ -232,11 +232,11 @@ function ClerkAccountNav({ configuredCount, onOpenSettings }: UserAccountNavProp
         </div>
       )}
 
-      {/* Unified User Row with Settings Icon on the Right */}
+      {/* Unified User Row */}
       <button
         type="button"
         onClick={() => setMenuOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#181818] px-2.5 py-2 text-left transition duration-150 hover:border-white/[0.16] hover:bg-[#1E1E22]"
+        className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition duration-150 hover:bg-white/[0.05]"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           {user?.imageUrl ? (
@@ -251,17 +251,17 @@ function ClerkAccountNav({ configuredCount, onOpenSettings }: UserAccountNavProp
             </div>
           )}
           <div className="flex flex-col min-w-0">
-            <span className="truncate text-xs font-medium text-[#F4F4F5]">
+            <span className="truncate text-[13px] font-medium text-[#F4F4F5]">
               {displayName}
             </span>
-            <span className="truncate text-[10px] text-[#71717A]">
+            <span className="truncate text-[11px] text-[#71717A]">
               {email || `${configuredCount} providers ready`}
             </span>
           </div>
         </div>
 
         <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#A1A1AA] transition hover:bg-white/[0.08] hover:text-[#F4F4F5]"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#71717A] transition group-hover:text-[#F4F4F5]"
           title="Account, Themes & API Settings"
         >
           <Settings className="h-4 w-4" />

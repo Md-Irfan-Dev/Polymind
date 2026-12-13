@@ -32,12 +32,39 @@ function sanitizeSelectedModels(ids: string[], catalog: ModelInfo[]): string[] {
   return filtered.length > 0 ? filtered : FALLBACK_MODELS;
 }
 
+const OLDER_CHATS_PAGE_SIZE = 10;
+
+function getRecentChatsCutoffIso(): string {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  startOfToday.setDate(startOfToday.getDate() - 7);
+  return startOfToday.toISOString();
+}
+
+function pickConfiguredDefaultModels(ids: string[], catalog: ModelInfo[]): string[] {
+  if (catalog.length === 0) return ids;
+  const configured = catalog.filter((m) => m.is_configured);
+  if (configured.length === 0) return sanitizeSelectedModels(ids, catalog);
+
+  const configuredIds = new Set(configured.map((m) => m.id));
+  const matching = ids.filter((id) => configuredIds.has(id));
+  if (matching.length > 0) return matching;
+
+  const nonLocal = configured.filter((m) => m.provider !== "ollama");
+  const pool = nonLocal.length > 0 ? nonLocal : configured;
+  return pool.slice(0, 3).map((m) => m.id);
+}
+
 export default function HomePage() {
   const router = useRouter();
   const { isLoaded, isSignedIn, userId } = useAppAuth();
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [chats, setChats] = useState<ConversationSummary[]>([]);
+  const [olderChats, setOlderChats] = useState<ConversationSummary[]>([]);
+  const [olderLoaded, setOlderLoaded] = useState(false);
+  const [hasMoreOlder, setHasMoreOlder] = useState(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [activeChat, setActiveChat] = useState<ConversationDetail | null>(null);
   const activeChatRef = useRef<ConversationDetail | null>(null);
   activeChatRef.current = activeChat;
@@ -83,7 +110,7 @@ export default function HomePage() {
         chunkBufferRef.current[messageId] = { turnId, delta };
       }
       if (chunkFlushTimerRef.current === null) {
-        chunkFlushTimerRef.current = setTimeout(flushPendingChunks, 40);
+        chunkFlushTimerRef.current = setTimeout(flushPendingChunks, 16);
       }
     },
     [flushPendingChunks],
@@ -126,13 +153,20 @@ export default function HomePage() {
       ]);
       setModels(modelList);
       setProviders(providerList);
+      if (!activeChatRef.current) {
+        setSelectedModels((prev) => pickConfiguredDefaultModels(prev, modelList));
+      }
 
       if (isSignedIn) {
+        const cutoff = getRecentChatsCutoffIso();
         const [chatList, kbList] = await Promise.all([
-          api.listChats(),
+          api.listChats({ scope: "recent", cutoff }),
           api.listKnowledgeBases(),
         ]);
         setChats(chatList);
+        setOlderChats([]);
+        setOlderLoaded(false);
+        setHasMoreOlder(false);
         setKnowledgeBases(kbList);
         if (chatList.length > 0 && !activeChatRef.current) {
           const detail = await api.getChat(chatList[0].id);
@@ -158,6 +192,9 @@ export default function HomePage() {
         }
       } else {
         setChats([]);
+        setOlderChats([]);
+        setOlderLoaded(false);
+        setHasMoreOlder(false);
         setKnowledgeBases([]);
       }
     } catch (err) {
@@ -203,7 +240,33 @@ export default function HomePage() {
 
   const refreshChats = async () => {
     if (!isSignedIn) return;
-    setChats(await api.listChats());
+    setChats(await api.listChats({ scope: "recent", cutoff: getRecentChatsCutoffIso() }));
+  };
+
+  const fetchOlderBatch = async (offset: number, append: boolean) => {
+    if (!isSignedIn || isLoadingOlder) return;
+    setIsLoadingOlder(true);
+    try {
+      const batch = await api.listChats({
+        scope: "older",
+        cutoff: getRecentChatsCutoffIso(),
+        offset,
+        limit: OLDER_CHATS_PAGE_SIZE + 1,
+      });
+      const hasMore = batch.length > OLDER_CHATS_PAGE_SIZE;
+      const items = batch.slice(0, OLDER_CHATS_PAGE_SIZE);
+      setHasMoreOlder(hasMore);
+      setOlderLoaded(true);
+      setOlderChats((prev) => {
+        if (!append) return items;
+        const seen = new Set(prev.map((c) => c.id));
+        return [...prev, ...items.filter((c) => !seen.has(c.id))];
+      });
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Failed to load older conversations");
+    } finally {
+      setIsLoadingOlder(false);
+    }
   };
 
   const refreshKbs = async () => {
@@ -223,7 +286,7 @@ export default function HomePage() {
       }
       setIsLoadingChat(false);
     } else {
-      const summary = chats.find((c) => c.id === id);
+      const summary = chats.find((c) => c.id === id) || olderChats.find((c) => c.id === id);
       setIsLoadingChat(true);
       setActiveChat({
         id,
@@ -262,7 +325,8 @@ export default function HomePage() {
 
   const handleNewChat = async () => {
     if (!isSignedIn) {
-      router.push("/sign-in");
+      setActiveChat(null);
+      setErrorBanner(null);
       return;
     }
     const created = await api.createChat({ active_models: selectedModels, system_prompt: systemPrompt });
@@ -274,6 +338,7 @@ export default function HomePage() {
   const handleDeleteChat = async (id: string) => {
     await api.deleteChat(id);
     delete chatCacheRef.current[id];
+    setOlderChats((prev) => prev.filter((c) => c.id !== id));
     if (activeChat?.id === id) {
       setActiveChat(null);
     }
@@ -285,6 +350,7 @@ export default function HomePage() {
     if (!trimmed) return;
     const updated = await api.updateChat(id, { title: trimmed });
     setChats((prev) => prev.map((c) => (c.id === id ? { ...c, title: updated.title } : c)));
+    setOlderChats((prev) => prev.map((c) => (c.id === id ? { ...c, title: updated.title } : c)));
     if (chatCacheRef.current[id]) {
       chatCacheRef.current[id] = { ...chatCacheRef.current[id], title: updated.title };
     }
@@ -363,10 +429,6 @@ export default function HomePage() {
   };
 
   const handleBoostPrompt = async () => {
-    if (!isSignedIn) {
-      router.push("/sign-in");
-      return;
-    }
     if (!promptInput.trim()) return;
     const original = promptInput;
     setIsBoosting(true);
@@ -557,10 +619,6 @@ export default function HomePage() {
   };
 
   const handleSend = async () => {
-    if (!isSignedIn) {
-      router.push("/sign-in");
-      return;
-    }
     const promptText = promptInput.trim();
     if (!promptText || selectedModels.length === 0) return;
 
@@ -691,10 +749,6 @@ export default function HomePage() {
   };
 
   const handleRetryModel = async (turnId: string, messageId: string, modelId: string) => {
-    if (!isSignedIn) {
-      router.push("/sign-in");
-      return;
-    }
     if (!activeChat) return;
 
     // Set target card to streaming state immediately
@@ -864,6 +918,10 @@ export default function HomePage() {
     <div className="flex h-screen h-[100dvh] overflow-hidden bg-canvas text-[#F4F4F5]">
       <Sidebar
         chats={chats}
+        olderChats={olderChats}
+        olderLoaded={olderLoaded}
+        hasMoreOlder={hasMoreOlder}
+        isLoadingOlder={isLoadingOlder}
         activeChatId={activeChat?.id ?? null}
         configuredCount={configuredCount}
         isOpen={sidebarOpen}
@@ -871,6 +929,8 @@ export default function HomePage() {
         onNewChat={handleNewChat}
         onRenameChat={handleRenameChat}
         onDeleteChat={handleDeleteChat}
+        onLoadOlderChats={() => void fetchOlderBatch(0, false)}
+        onLoadMoreOlderChats={() => void fetchOlderBatch(olderChats.length, true)}
         onOpenSettings={(tab) => {
           setSettingsTab(tab ?? "appearance");
           setSettingsOpen(true);

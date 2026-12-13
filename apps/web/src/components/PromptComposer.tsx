@@ -218,42 +218,6 @@ export function PromptComposer({
     : "Select Model";
   const extraCount = selectedModels.length > 1 ? selectedModels.length - 1 : 0;
 
-  if (isLoaded && !isSignedIn) {
-    return (
-      <div className="shrink-0 z-20 bg-[#0A0A0A] px-3 py-3 sm:px-6 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto max-w-4xl rounded-[22px] border border-white/[0.1] bg-[#141416] p-3.5 sm:p-4 shadow-[0_8px_30px_rgba(0,0,0,0.45)]">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#A1A1AA]">
-                <Lock className="h-4 w-4" />
-              </div>
-              <div className="text-center sm:text-left">
-                <div className="flex items-center justify-center sm:justify-start gap-2">
-                  <span className="text-xs font-medium text-[#F4F4F5]">Guest Preview Mode</span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] text-[#A1A1AA]">
-                    Sample prompts active
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#71717A] mt-0.5">
-                  Sign in to broadcast custom prompts simultaneously across Gemini, Groq, and OpenRouter.
-                </p>
-              </div>
-            </div>
-
-            <Link
-              href="/sign-in"
-              className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#0A0A0A] transition duration-150 hover:bg-[#E4E4E7]"
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              <span>Sign In</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="shrink-0 z-20 bg-[#0A0A0A] px-2.5 py-2.5 sm:px-6 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div ref={containerRef} className="relative mx-auto max-w-4xl">

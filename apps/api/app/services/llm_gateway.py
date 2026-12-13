@@ -228,72 +228,63 @@ async def _stream_openai_compatible(
         payload["max_tokens"] = max_tokens
 
     client = get_shared_client()
-    max_attempts = 2 if (provider == "openrouter" and ":free" in model_id) else 1
+    async with client.stream("POST", url, headers=headers, json=payload) as response:
+        if response.status_code != 200:
+            err_bytes = await response.aread()
+            err_msg = err_bytes.decode(errors="replace")
+            yield StreamEvent(type="error", model_id=model_id, error=f"HTTP {response.status_code}: {err_msg[:240]}")
+            return
 
-    for attempt in range(max_attempts):
-        async with client.stream("POST", url, headers=headers, json=payload) as response:
-            if response.status_code == 429 and attempt < max_attempts - 1:
-                await response.aread()
-                await asyncio.sleep(1.5)
+        ttft_ms: int | None = None
+        input_tokens = 0
+        output_tokens = 0
+        full_text = ""
+
+        async for line in response.aiter_lines():
+            line = line.strip()
+            if not line or not line.startswith("data:"):
                 continue
 
-            if response.status_code != 200:
-                err_bytes = await response.aread()
-                err_msg = err_bytes.decode(errors="replace")
-                yield StreamEvent(type="error", model_id=model_id, error=f"HTTP {response.status_code}: {err_msg[:240]}")
-                return
+            data_str = line[5:].strip()
+            if data_str == "[DONE]":
+                break
 
-            ttft_ms: int | None = None
-            input_tokens = 0
-            output_tokens = 0
-            full_text = ""
+            try:
+                chunk = json.loads(data_str)
+            except json.JSONDecodeError:
+                continue
 
-            async for line in response.aiter_lines():
-                line = line.strip()
-                if not line or not line.startswith("data:"):
-                    continue
+            choices = chunk.get("choices") or []
+            if choices:
+                delta_obj = choices[0].get("delta") or {}
+                text = delta_obj.get("content") or ""
+                if text:
+                    if ttft_ms is None:
+                        ttft_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
+                    full_text += text
+                    yield StreamEvent(type="delta", model_id=model_id, delta=text, ttft_ms=ttft_ms)
 
-                data_str = line[5:].strip()
-                if data_str == "[DONE]":
-                    break
+            usage = chunk.get("usage")
+            if usage:
+                input_tokens = int(usage.get("prompt_tokens") or 0)
+                output_tokens = int(usage.get("completion_tokens") or 0)
 
-                try:
-                    chunk = json.loads(data_str)
-                except json.JSONDecodeError:
-                    continue
+        total_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
+        if input_tokens == 0:
+            input_tokens = sum(estimate_tokens(m.get("content", "")) for m in messages)
+        if output_tokens == 0:
+            output_tokens = estimate_tokens(full_text)
 
-                choices = chunk.get("choices") or []
-                if choices:
-                    delta_obj = choices[0].get("delta") or {}
-                    text = delta_obj.get("content") or ""
-                    if text:
-                        if ttft_ms is None:
-                            ttft_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
-                        full_text += text
-                        yield StreamEvent(type="delta", model_id=model_id, delta=text, ttft_ms=ttft_ms)
-
-                usage = chunk.get("usage")
-                if usage:
-                    input_tokens = int(usage.get("prompt_tokens") or 0)
-                    output_tokens = int(usage.get("completion_tokens") or 0)
-
-            total_ms = int((time.perf_counter_ns() - start_ns) / 1_000_000)
-            if input_tokens == 0:
-                input_tokens = sum(estimate_tokens(m.get("content", "")) for m in messages)
-            if output_tokens == 0:
-                output_tokens = estimate_tokens(full_text)
-
-            cost_usd = estimate_cost(model_id, input_tokens, output_tokens)
-            yield StreamEvent(
-                type="done",
-                model_id=model_id,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                cost_usd=cost_usd,
-                ttft_ms=ttft_ms,
-                total_ms=total_ms,
-            )
-            return
+        cost_usd = estimate_cost(model_id, input_tokens, output_tokens)
+        yield StreamEvent(
+            type="done",
+            model_id=model_id,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost_usd=cost_usd,
+            ttft_ms=ttft_ms,
+            total_ms=total_ms,
+        )
 
 
 async def _stream_anthropic(

@@ -240,18 +240,7 @@ async def stream_multi_model_turn(
         conversation.title = prompt[:60].strip() + ("..." if len(prompt) > 60 else "")
     conversation.active_models = target_models
     conversation.updated_at = utc_now()
-    await db.commit()
-
-    yield format_sse(
-        "turn_created",
-        {
-            "turn_id": turn.id,
-            "turn_index": turn.turn_index,
-            "user_message_id": user_msg.id,
-            "assistant_message_ids": {mid: m.id for mid, m in assistant_msgs.items()},
-            "citations": citations,
-        },
-    )
+    await db.flush()
 
     queue: asyncio.Queue[tuple[str, StreamEvent | None]] = asyncio.Queue()
     buffers: dict[str, list[str]] = {mid: [] for mid in target_models}
@@ -330,7 +319,21 @@ async def stream_multi_model_turn(
             # Guarantee queue completion token is always emitted for this worker
             await queue.put((model_id, None))
 
+    # Launch all model streams before committing so DB commit overlaps with LLM TCP/TLS/prefill
     tasks = [asyncio.create_task(_run_single_model(mid)) for mid in target_models]
+    await db.commit()
+
+    yield format_sse(
+        "turn_created",
+        {
+            "turn_id": turn.id,
+            "turn_index": turn.turn_index,
+            "user_message_id": user_msg.id,
+            "assistant_message_ids": {mid: m.id for mid, m in assistant_msgs.items()},
+            "citations": citations,
+        },
+    )
+
     finished_count = 0
 
     try:

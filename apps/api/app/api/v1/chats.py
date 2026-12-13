@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime, timedelta, timezone
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,14 +33,35 @@ DEFAULT_MODELS = [
 
 @router.get("", response_model=list[ConversationSummary])
 async def list_conversations(
+    scope: Optional[Literal["recent", "older"]] = Query(default=None),
+    cutoff: Optional[datetime] = Query(default=None),
+    offset: int = Query(default=0, ge=0),
+    limit: Optional[int] = Query(default=None, ge=1, le=100),
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> list[ConversationSummary]:
-    stmt = (
-        select(Conversation)
-        .where(Conversation.user_id == user_id)
-        .order_by(Conversation.updated_at.desc())
-    )
+    stmt = select(Conversation).where(Conversation.user_id == user_id)
+
+    if scope in ("recent", "older"):
+        cutoff_dt = cutoff
+        if cutoff_dt is None:
+            cutoff_dt = datetime.now(timezone.utc).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            ) - timedelta(days=7)
+        elif cutoff_dt.tzinfo is None:
+            cutoff_dt = cutoff_dt.replace(tzinfo=timezone.utc)
+
+        if scope == "recent":
+            stmt = stmt.where(Conversation.updated_at >= cutoff_dt)
+        else:
+            stmt = stmt.where(Conversation.updated_at < cutoff_dt)
+
+    stmt = stmt.order_by(Conversation.updated_at.desc())
+    if offset > 0:
+        stmt = stmt.offset(offset)
+    if limit is not None:
+        stmt = stmt.limit(limit)
+
     rows = (await db.execute(stmt)).scalars().all()
     return list(rows)
 

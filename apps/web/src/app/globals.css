@@ -175,11 +175,20 @@ html[data-theme="light"] [class*="bg-[#1C1C1F]"],
 html[data-theme="light"] [class*="bg-[#222222]"] {
   background-color: #F1F5F9 !important;
 }
-html[data-theme="light"] [class*="bg-white/[0.04]"],
-html[data-theme="light"] [class*="bg-white/[0.06]"],
-html[data-theme="light"] [class*="bg-white/[0.08]"],
-html[data-theme="light"] [class*="bg-white/[0.1]"] {
-  background-color: rgba(15, 23, 42, 0.06) !important;
+html[data-theme="light"] .bg-white\/\[0\.03\],
+html[data-theme="light"] .bg-white\/\[0\.04\],
+html[data-theme="light"] .bg-white\/\[0\.05\],
+html[data-theme="light"] .bg-white\/\[0\.06\],
+html[data-theme="light"] .hover\:bg-white\/\[0\.04\]:hover,
+html[data-theme="light"] .hover\:bg-white\/\[0\.05\]:hover,
+html[data-theme="light"] .hover\:bg-white\/\[0\.06\]:hover {
+  background-color: rgba(15, 23, 42, 0.045) !important;
+}
+html[data-theme="light"] .bg-white\/\[0\.08\],
+html[data-theme="light"] .bg-white\/\[0\.1\],
+html[data-theme="light"] .hover\:bg-white\/\[0\.08\]:hover,
+html[data-theme="light"] .hover\:bg-white\/\[0\.1\]:hover {
+  background-color: rgba(15, 23, 42, 0.08) !important;
 }
 html[data-theme="light"] [class*="text-[#F4F4F5]"],
 html[data-theme="light"] [class*="text-[#E4E4E7]"] {
@@ -219,5 +228,15 @@ html[data-theme="light"] .bg-white.text-\[\#0A0A0A\] {
 }
 html[data-theme="light"] ::-webkit-scrollbar-thumb {
   background: rgba(15, 23, 42, 0.18);
+}
+html[data-theme="light"] [class*="bg-red-950/"] {
+  background-color: rgba(239, 68, 68, 0.08) !important;
+}
+html[data-theme="light"] [class*="text-red-100"],
+html[data-theme="light"] [class*="text-red-200"] {
+  color: #B91C1C !important;
+}
+html[data-theme="light"] [class*="text-red-300"] {
+  color: #DC2626 !important;
 }
 

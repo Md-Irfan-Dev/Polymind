@@ -144,7 +144,7 @@ export function ModelPickerBar({
             <Link
               href="/sign-in"
               className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0A0A0A] transition duration-150 hover:bg-[#E4E4E7]"
-              title="Sign in to unlock model broadcasting"
+              title="Sign in to save conversation history"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign In</span>

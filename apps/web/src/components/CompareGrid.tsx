@@ -55,9 +55,45 @@ export function CompareGrid({
   onOpenCitations,
   onRetry,
 }: CompareGridProps) {
-  const { isLoaded, isSignedIn } = useAppAuth();
+  const { isLoaded, isSignedIn, user } = useAppAuth();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeTabs, setActiveTabs] = useState<Record<string, string>>({});
+  const [greeting, setGreeting] = useState<{ title: string; subtitle: string }>({
+    title: "Welcome back",
+    subtitle: "Pick your models below and put them to the test.",
+  });
+
+  useEffect(() => {
+    const now = new Date();
+    const hour = now.getHours();
+    const firstName =
+      user?.firstName?.trim() ||
+      (typeof user?.fullName === "string" ? user.fullName.trim().split(/\s+/)[0] : "") ||
+      "";
+    const nameSuffix = firstName ? `, ${firstName}` : "";
+
+    let timeGreeting = `Good evening${nameSuffix}`;
+    if (hour >= 5 && hour < 12) {
+      timeGreeting = `Good morning${nameSuffix}`;
+    } else if (hour >= 12 && hour < 17) {
+      timeGreeting = `Good afternoon${nameSuffix}`;
+    } else if (hour >= 22 || hour < 5) {
+      timeGreeting = `Late-night session${nameSuffix}`;
+    }
+
+    const dailySubtitles = [
+      "What would you like to compare today?",
+      "Pick your models below and put them to the test.",
+      "One prompt, multiple perspectives — ready when you are.",
+      "Which models are we benchmarking today?",
+      "Start a prompt below to compare responses side by side.",
+    ];
+    const startOfYear = new Date(now.getFullYear(), 0, 0).getTime();
+    const dayOfYear = Math.floor((now.getTime() - startOfYear) / (1000 * 60 * 60 * 24));
+    const subtitle = dailySubtitles[dayOfYear % dailySubtitles.length];
+
+    setGreeting({ title: timeGreeting, subtitle });
+  }, [user]);
 
   // Interactive Guest Demo State
   const [demoActive, setDemoActive] = useState(false);
@@ -513,297 +549,23 @@ export function CompareGrid({
     );
   }
 
-  // Guest view when user is NOT signed in
-  if (isLoaded && !isSignedIn) {
-    if (demoActive && simulatedTurn) {
-      const userMsg = simulatedTurn.messages.find((m) => m.role === "user");
-      const assistantMsgs = simulatedTurn.messages.filter((m) => m.role === "assistant");
-
-      return (
-        <div className="flex flex-1 flex-col overflow-y-auto px-4 py-5 sm:px-8 sm:py-7">
-          {/* Demo Control Header */}
-          <div className="mx-auto w-full max-w-5xl mb-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121212] p-3 sm:p-4 shadow-sm">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-[#181818] text-[#A1A1AA]">
-                  <PlayCircle className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-[#F4F4F5]">Interactive Guest Demo</span>
-                    {isSimulating ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
-                        Live Stream
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[#A1A1AA]">
-                        <CheckCircle2 className="h-3 w-3 text-emerald-400" />
-                        Benchmark Complete
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-[#71717A]">
-                    Test side-by-side consensus and response latency across models.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {isSimulating && (
-                  <button
-                    type="button"
-                    onClick={() => handleStartDemo(activeDemoId, true)}
-                    className="flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#181818] px-2.5 py-1 text-xs text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-white/[0.16] transition duration-150"
-                    title="Skip typing animation"
-                  >
-                    <FastForward className="h-3 w-3" />
-                    <span>Fast Forward</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setDemoActive(false)}
-                  className="rounded-md border border-white/[0.08] bg-[#181818] px-2.5 py-1 text-xs text-[#71717A] hover:text-[#F4F4F5] hover:border-white/[0.16] transition duration-150"
-                >
-                  Exit Demo
-                </button>
-              </div>
-            </div>
-
-            {/* Prompt Selector Pills */}
-            <div className="flex items-center gap-2 mt-3 overflow-x-auto pb-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A] shrink-0 pl-1">
-                Sample Prompts:
-              </span>
-              {GUEST_DEMO_PROMPTS.map((dp) => {
-                const isSelected = dp.id === activeDemoId;
-                return (
-                  <button
-                    key={dp.id}
-                    type="button"
-                    onClick={() => handleStartDemo(dp.id)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition duration-150 ${
-                      isSelected
-                        ? "border border-white/[0.18] bg-white/[0.12] text-[#F4F4F5]"
-                        : "border border-white/[0.08] bg-[#181818] text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#F4F4F5]"
-                    }`}
-                  >
-                    <span>{dp.title}</span>
-                    <span
-                      className={`text-[10px] rounded px-1.5 py-0.2 ${
-                        isSelected ? "bg-white/[0.1] text-white" : "bg-white/[0.04] text-[#71717A]"
-                      }`}
-                    >
-                      {dp.badge}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Active Demo Turn Responses */}
-          <div className="space-y-4">
-            {userMsg && (
-              <div className="flex flex-col items-end gap-1.5 max-w-full">
-                <div className="max-w-2xl rounded-2xl border border-white/[0.08] bg-[#181818] px-4 py-3 text-xs sm:text-sm text-[#F4F4F5] break-words">
-                  <p className="whitespace-pre-wrap">{userMsg.content}</p>
-                </div>
-                {userMsg.citations && userMsg.citations.length > 0 && (
-                  <button
-                    onClick={() => onOpenCitations(userMsg.citations)}
-                    className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#121212] px-3 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#F4F4F5] transition duration-150"
-                  >
-                    <BookOpen className="h-3 w-3 text-[#71717A]" />
-                    <span>{userMsg.citations.length} Sources attached</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Response Cards Grid */}
-            <div className="flex flex-row items-stretch gap-3 sm:gap-4 overflow-x-auto pb-4 pt-1 snap-x snap-mandatory scroll-smooth">
-              {assistantMsgs.map((msg) => (
-                <div
-                  key={msg.id}
-                  className="flex flex-col shrink-0 min-w-0 snap-center w-[88vw] sm:w-auto sm:flex-1 sm:min-w-[340px] sm:max-w-[560px]"
-                >
-                  <ModelResponseCard
-                    msg={msg}
-                    info={models.find((m) => m.id === msg.model_id)}
-                    turnId={simulatedTurn.id}
-                    isWinner={simulatedTurn.selected_response_id === msg.id}
-                    assistantMsgsCount={assistantMsgs.length}
-                    isCopied={copiedId === msg.id}
-                    onCopy={handleCopy}
-                    onSelectWinner={handleSimulatedSelectWinner}
-                    onOpenCitations={onOpenCitations}
-                    onRetry={handleSimulatedRetry}
-                  />
-                </div>
-              ))}
-            </div>
-
-            {/* Post-Demo Conversion CTA Card */}
-            <div className="mx-auto w-full max-w-4xl rounded-xl border border-white/[0.08] bg-[#121212] p-4 sm:p-5 shadow-sm mt-4">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="space-y-1 text-center sm:text-left">
-                  <span className="text-sm font-semibold text-[#F4F4F5]">
-                    Run your own custom prompts side-by-side
-                  </span>
-                  <p className="text-xs text-[#A1A1AA] max-w-xl">
-                    Sign in to PolyMind to benchmark live models with your own prompts, upload RAG documents, and compare outputs with zero vendor lock-in.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <Link
-                    href="/sign-in"
-                    className="flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-[#0A0A0A] hover:bg-[#E4E4E7] transition duration-150"
-                  >
-                    <LogIn className="h-3.5 w-3.5" />
-                    <span>Sign In</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
-                  <Link
-                    href="/sign-up"
-                    className="rounded-lg border border-white/[0.08] bg-[#181818] px-3.5 py-2 text-xs font-medium text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-white/[0.16] transition duration-150"
-                  >
-                    Register
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    // Default Landing View for Unauthenticated Users
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl flex flex-col items-center text-center">
-          {/* Top pill badge */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-xs text-[#A1A1AA] mb-6">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            <span>Multi-Model AI Comparison Workspace</span>
-          </div>
-
-          {/* Headline */}
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight text-[#F4F4F5] max-w-2xl leading-[1.15] mb-4">
-            Benchmark frontier AI models side-by-side in real-time.
-          </h1>
-
-          {/* Subtitle */}
-          <p className="text-xs sm:text-sm md:text-base text-[#A1A1AA] max-w-xl mb-8 leading-relaxed">
-            Query Google Gemini, Groq, and OpenRouter in parallel. Inspect token latency, compare
-            answer consensus, and cite grounded knowledge bases.
-          </p>
-
-          {/* Action buttons */}
-          <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
-            <Link
-              href="/sign-in"
-              className="flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#0A0A0A] transition duration-150 hover:bg-[#E4E4E7]"
-            >
-              <span>Get Started</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => handleStartDemo(GUEST_DEMO_PROMPTS[0].id)}
-              className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#181818] px-4 py-2.5 text-xs sm:text-sm font-medium text-[#F4F4F5] transition duration-150 hover:border-white/[0.16] hover:bg-white/[0.06]"
-            >
-              <Play className="h-3.5 w-3.5 fill-current text-[#A1A1AA]" />
-              <span>Interactive Demo</span>
-            </button>
-
-            <Link
-              href="/sign-up"
-              className="px-4 py-2.5 text-xs sm:text-sm font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition duration-150"
-            >
-              Create Account &rarr;
-            </Link>
-          </div>
-
-          {/* Simplified promo with 2-3 minimal starter cards using monochrome outlines */}
-          <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-            {SHOWCASE_MODELS.map((model) => (
-              <div
-                key={model.id}
-                className="rounded-xl border border-white/[0.08] bg-[#121212] p-4 flex flex-col justify-between transition duration-150 hover:border-white/[0.16]"
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs font-medium text-[#F4F4F5] mb-1.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <ModelIcon modelId={model.id} className="h-4 w-4 shrink-0 rounded-sm" />
-                      <span className="truncate">{model.shortName}</span>
-                    </div>
-                    <span className="text-[10px] font-mono text-[#71717A] bg-white/[0.04] px-1.5 py-0.5 rounded border border-white/[0.06] shrink-0">
-                      {model.metricLabel}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#71717A] line-clamp-2 mt-1">
-                    {model.description}
-                  </p>
-                </div>
-                <div className="mt-4 pt-2.5 border-t border-white/[0.04] flex items-center justify-between text-[10px] text-[#A1A1AA]">
-                  <span className="font-mono">{model.badge}</span>
-                  <span className="text-[#71717A]">{model.featureNote}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Quick interactive test prompt row */}
-          <div className="mt-4 w-full max-w-2xl rounded-xl border border-white/[0.08] bg-[#121212] p-3 text-left">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-[#A1A1AA] flex items-center gap-1.5">
-                <PlayCircle className="h-3.5 w-3.5 text-[#71717A]" />
-                <span>Test instant sample prompt:</span>
-              </span>
-              <span className="text-[10px] text-[#71717A] font-mono">1-click demo</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {GUEST_DEMO_PROMPTS.map((dp) => (
-                <button
-                  key={dp.id}
-                  type="button"
-                  onClick={() => handleStartDemo(dp.id)}
-                  className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#181818] px-3 py-2 text-left text-xs text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#F4F4F5] transition duration-150 group"
-                >
-                  <span className="truncate pr-1 text-xs font-medium">{dp.title}</span>
-                  <ArrowRight className="h-3 w-3 shrink-0 text-[#71717A] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#F4F4F5]" />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Authenticated empty state
+  // Empty state — calm, unboxed Claude-style daily greeting (available with or without login)
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-4 py-8 text-center">
-      <div className="flex max-w-md flex-col items-center rounded-2xl border border-white/[0.08] bg-[#121212] p-8 shadow-sm">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.08] bg-[#181818] p-2">
-          <Image
-            src="/logo-icon.png"
-            alt="PolyMind Logo"
-            width={32}
-            height={32}
-            className="h-full w-full object-contain"
-            priority
-          />
-        </div>
-        <h2 className="text-lg font-semibold tracking-tight text-[#F4F4F5]">
-          PolyMind Workspace
+    <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="flex max-w-lg flex-col items-center">
+        <Image
+          src="/logo-icon.png"
+          alt="PolyMind"
+          width={34}
+          height={34}
+          className="mb-5 h-[34px] w-[34px] object-contain opacity-90"
+          priority
+        />
+        <h2 className="text-2xl sm:text-[28px] font-medium tracking-tight text-[#F4F4F5] leading-snug">
+          {greeting.title}
         </h2>
-        <p className="mt-2 text-xs sm:text-sm text-[#A1A1AA] leading-relaxed">
-          Select models below and enter a prompt to benchmark outputs side by side in real-time.
+        <p className="mt-2 text-sm text-[#71717A] leading-relaxed">
+          {greeting.subtitle}
         </p>
       </div>
     </div>
