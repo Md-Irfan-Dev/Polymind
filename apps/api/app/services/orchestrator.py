@@ -79,8 +79,24 @@ MODEL_FAILOVER_CHAIN: dict[str, list[str]] = {
         "groq/qwen/qwen3.8-27b",
     ],
     "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": [
+        "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
         "openrouter/openrouter/free",
         "openrouter/nvidia/nemotron-3.5-lightning:free",
+        "groq/qwen/qwen3.8-27b",
+    ],
+    "nvidia/nvidia/nemotron-3-ultra-550b-a55b": [
+        "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+        "openrouter/openrouter/free",
+    ],
+    "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b": [
+        "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+        "openrouter/openrouter/free",
+        "groq/qwen/qwen3.8-27b",
+    ],
+    "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b": [
+        "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "openrouter/openrouter/free",
         "groq/qwen/qwen3.8-27b",
     ],
 }
